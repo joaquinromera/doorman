@@ -172,10 +172,10 @@ impl Picker {
         if self.ivars().finished.replace(true) {
             return;
         }
-        if let Some(choice) = choice.map(|i| &self.ivars().choices[i]) {
-            if let Err(error) = launch::open(&choice.target, &self.ivars().url) {
-                eprintln!("doorman: could not open {}: {error}", choice.title());
-            }
+        if let Some(choice) = choice.map(|i| &self.ivars().choices[i])
+            && let Err(error) = launch::open(&choice.target, &self.ivars().url)
+        {
+            eprintln!("doorman: could not open {}: {error}", choice.title());
         }
         self.ivars().views.panel.orderOut(None);
         (self.ivars().on_finish)();
