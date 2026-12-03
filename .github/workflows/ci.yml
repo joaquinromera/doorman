@@ -7,7 +7,10 @@ on:
 
 jobs:
   check:
-    runs-on: macos-26
+    strategy:
+      matrix:
+        os: [macos-26, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
