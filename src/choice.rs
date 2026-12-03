@@ -30,6 +30,7 @@ pub enum Target {
     /// Run `program` with `args` followed by the URL.
     Run { program: String, args: Vec<String> },
     /// Click this entry (1-based) of Safari's File > New Window submenu.
+    #[cfg(target_os = "macos")]
     SafariProfile(usize),
 }
 

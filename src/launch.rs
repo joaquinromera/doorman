@@ -1,6 +1,6 @@
 //! Opens a link with the picked choice.
 
-use crate::{choice::Target, safari};
+use crate::choice::Target;
 use std::{io, process::Command, thread};
 
 /// Only web links and local files get through, since the URL ends up as a
@@ -30,7 +30,8 @@ fn command(target: &Target, url: &str) -> Command {
             run.args(args).arg(url);
             run
         }
-        Target::SafariProfile(index) => safari::open_in_profile_command(*index, url),
+        #[cfg(target_os = "macos")]
+        Target::SafariProfile(index) => crate::safari::open_in_profile_command(*index, url),
     }
 }
 
