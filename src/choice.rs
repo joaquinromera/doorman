@@ -5,7 +5,8 @@
 pub struct Choice {
     pub browser: String,
     pub profile: Option<String>,
-    /// The browser's .app bundle, where its icon comes from.
+    /// The browser's .app bundle on macOS, where its icon comes from; its
+    /// executable on Linux.
     pub app: String,
     /// Shown in front of the browser icon when the profile has one.
     pub picture: Option<Picture>,
