@@ -1,0 +1,82 @@
+//! The SF Symbol each Safari profile shows, read from Safari's own database.
+//! macOS lets only apps with Full Disk Access read it; without that nothing
+//! is found and Safari rows keep Safari's icon.
+
+use objc2::rc::Retained;
+use objc2_foundation::{
+    NSData, NSDictionary, NSPropertyListReadOptions, NSPropertyListSerialization, NSString,
+};
+use rusqlite::{Connection, OpenFlags};
+use std::{collections::HashMap, path::Path};
+
+/// Safari's tabs database, where profiles are folder rows.
+pub const DATABASE: &str = "Library/Containers/com.apple.Safari/Data/Library/Safari/SafariTabs.db";
+
+/// Symbol names by profile title; the default profile's title is empty.
+pub fn symbols(database: &Path) -> HashMap<String, String> {
+    let rows = profile_rows(database).unwrap_or_default();
+    let symbol = |(title, plist): (String, Vec<u8>)| Some((title, symbol_name(&plist)?));
+    rows.into_iter().filter_map(symbol).collect()
+}
+
+fn profile_rows(database: &Path) -> rusqlite::Result<Vec<(String, Vec<u8>)>> {
+    let db = Connection::open_with_flags(database, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let sql = "SELECT title, extra_attributes FROM bookmarks WHERE type = 1 AND subtype = 2";
+    let mut query = db.prepare(sql)?;
+    let rows = query.query_map([], |row| {
+        let title: Option<String> = row.get(0)?;
+        Ok((
+            title.unwrap_or_default(),
+            row.get::<_, Option<Vec<u8>>>(1)?.unwrap_or_default(),
+        ))
+    })?;
+    rows.collect()
+}
+
+/// The `SymbolImageName` of a profile row's property list.
+pub fn symbol_name(plist: &[u8]) -> Option<String> {
+    let data = NSData::with_bytes(plist);
+    let options = NSPropertyListReadOptions::Immutable;
+    let decoded = unsafe {
+        NSPropertyListSerialization::propertyListWithData_options_format_error(
+            &data,
+            options,
+            std::ptr::null_mut(),
+        )
+    };
+    let attributes: Retained<NSDictionary> = decoded.ok()?.downcast().ok()?;
+    let name = attributes.objectForKey(&NSString::from_str("SymbolImageName"))?;
+    Some(name.downcast::<NSString>().ok()?.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The default profile's attributes, as Safari 26 stores them.
+    const DEFAULT_PROFILE: &str = "62706C6973743030D2010203045F101C4261636B67726F756E64496D6167654D6F64696669656453746174655F100F53796D626F6C496D6167654E616D6510015B706572736F6E2E66696C6C080D2C3E40000000000000010100000000000000050000000000000000000000000000004C";
+
+    fn bytes(hex: &str) -> Vec<u8> {
+        let byte = |i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap();
+        (0..hex.len()).step_by(2).map(byte).collect()
+    }
+
+    #[test]
+    fn reads_the_symbol_of_a_profile() {
+        assert_eq!(
+            symbol_name(&bytes(DEFAULT_PROFILE)).as_deref(),
+            Some("person.fill")
+        );
+    }
+
+    #[test]
+    fn finds_nothing_in_what_is_not_a_property_list() {
+        assert_eq!(symbol_name(b"not a plist"), None);
+        assert_eq!(symbol_name(b""), None);
+    }
+
+    #[test]
+    fn finds_nothing_when_the_database_cannot_be_read() {
+        assert!(symbols(Path::new("/nonexistent/SafariTabs.db")).is_empty());
+    }
+}

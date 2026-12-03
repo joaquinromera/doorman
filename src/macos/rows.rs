@@ -1,0 +1,74 @@
+//! The rows on screen: which choice each one opens, and which one is
+//! highlighted for Return.
+
+use super::row;
+use objc2::rc::Retained;
+use objc2_app_kit::{NSBox, NSStackView, NSView};
+use std::cell::{Cell, RefCell};
+
+pub struct Rows {
+    stack: Retained<NSStackView>,
+    /// Top to bottom, each row with the index of the choice it opens.
+    shown: RefCell<Vec<(Retained<NSBox>, usize)>>,
+    highlighted: Cell<usize>,
+}
+
+impl Rows {
+    pub fn new(stack: Retained<NSStackView>) -> Self {
+        Self {
+            stack,
+            shown: RefCell::default(),
+            highlighted: Cell::new(0),
+        }
+    }
+
+    /// Put `rows` on screen in place of the current ones, the first one
+    /// highlighted.
+    pub fn replace(&self, rows: Vec<(Retained<NSBox>, usize)>) {
+        self.shown
+            .borrow()
+            .iter()
+            .for_each(|(old, _)| old.removeFromSuperview());
+        rows.iter()
+            .for_each(|(row, _)| self.stack.addArrangedSubview(row));
+        *self.shown.borrow_mut() = rows;
+        self.highlight(0);
+    }
+
+    /// Move the highlight one row down or up, staying within the rows.
+    pub fn move_highlight(&self, down: bool) {
+        let current = self.highlighted.get();
+        self.highlight(if down {
+            current + 1
+        } else {
+            current.saturating_sub(1)
+        });
+    }
+
+    pub fn highlighted_choice(&self) -> Option<usize> {
+        self.choice_at(self.highlighted.get())
+    }
+
+    /// The choice the row at `position`, counting from 0, opens.
+    pub fn choice_at(&self, position: usize) -> Option<usize> {
+        self.shown.borrow().get(position).map(|(_, choice)| *choice)
+    }
+
+    /// The choice `view` opens, if it is one of the rows.
+    pub fn choice_of(&self, view: &NSView) -> Option<usize> {
+        let shown = self.shown.borrow();
+        let is_view = |row: &NSView| std::ptr::eq(row, view);
+        let found = shown.iter().find(|(row, _)| is_view(row));
+        found.map(|(_, choice)| *choice)
+    }
+
+    fn highlight(&self, position: usize) {
+        let shown = self.shown.borrow();
+        let position = position.min(shown.len().saturating_sub(1));
+        shown
+            .iter()
+            .enumerate()
+            .for_each(|(i, (row, _))| row::set_highlighted(row, i == position));
+        self.highlighted.set(position);
+    }
+}
