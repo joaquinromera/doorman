@@ -4,6 +4,7 @@
 pub mod choice;
 pub mod chromium;
 pub mod chromium_profile;
+pub mod initial;
 pub mod launch;
 #[cfg(target_os = "macos")]
 pub mod safari;
