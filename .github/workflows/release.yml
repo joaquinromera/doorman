@@ -1,0 +1,22 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # No signing certificate on the runner, so the app is signed ad hoc.
+      - run: scripts/bundle-macos.sh
+      - run: ditto -c -k --keepParent target/Doorman.app Doorman.zip
+      - run: gh release create "$GITHUB_REF_NAME" Doorman.zip --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
