@@ -1,0 +1,14 @@
+/* Sizes and spacing only: colors and fonts follow the user's theme. */
+.picker { padding: 18px 12px 12px; }
+.search { font-size: 20px; min-height: 40px; }
+.link, .subtitle { font-size: 12px; opacity: 0.65; }
+.link { margin: 0 10px; }
+.choices { background: none; }
+.choices row { border-radius: 14px; }
+.choice { min-height: 56px; padding: 0 10px; }
+.title { font-size: 16px; }
+.hint { font-size: 13px; opacity: 0.45; }
+.photo { border-radius: 50%; }
+.initial { font-size: 16px; font-weight: 600; }
+.on-light { color: black; }
+.on-dark { color: white; }
