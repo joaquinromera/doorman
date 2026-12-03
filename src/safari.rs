@@ -70,7 +70,10 @@ fn plain_choice() -> Choice {
         profile: None,
         app: SAFARI_APP.into(),
         picture: None,
-        target: Target::Open(args),
+        target: Target::Run {
+            program: "/usr/bin/open".into(),
+            args,
+        },
     }
 }
 

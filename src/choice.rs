@@ -27,8 +27,8 @@ pub enum Picture {
 /// How a choice opens a link.
 #[derive(Debug, PartialEq)]
 pub enum Target {
-    /// Run `open` with these arguments followed by the URL.
-    Open(Vec<String>),
+    /// Run `program` with `args` followed by the URL.
+    Run { program: String, args: Vec<String> },
     /// Click this entry (1-based) of Safari's File > New Window submenu.
     SafariProfile(usize),
 }
@@ -64,7 +64,10 @@ mod tests {
             profile,
             app,
             picture: None,
-            target: Target::Open(vec![]),
+            target: Target::Run {
+                program: "browser".into(),
+                args: vec![],
+            },
         }
     }
 

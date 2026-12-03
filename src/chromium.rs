@@ -70,7 +70,10 @@ fn profile_choice(browser: &str, app: &str, picture: Picture, profile: Profile) 
         profile: Some(profile.name),
         app: app.into(),
         picture: Some(picture),
-        target: Target::Open(args.map(String::from).to_vec()),
+        target: Target::Run {
+            program: "/usr/bin/open".into(),
+            args: args.map(String::from).to_vec(),
+        },
     }
 }
 
@@ -98,6 +101,10 @@ mod tests {
             ("Chrome", "Work")
         );
         let args = ["-na", app, "--args", "--profile-directory=Profile 1"];
-        assert_eq!(choice.target, Target::Open(args.map(String::from).to_vec()));
+        let target = Target::Run {
+            program: "/usr/bin/open".into(),
+            args: args.map(String::from).to_vec(),
+        };
+        assert_eq!(choice.target, target);
     }
 }

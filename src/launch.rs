@@ -25,10 +25,10 @@ pub fn open(target: &Target, url: &str) -> io::Result<()> {
 
 fn command(target: &Target, url: &str) -> Command {
     match target {
-        Target::Open(args) => {
-            let mut open = Command::new("/usr/bin/open");
-            open.args(args).arg(url);
-            open
+        Target::Run { program, args } => {
+            let mut run = Command::new(program);
+            run.args(args).arg(url);
+            run
         }
         Target::SafariProfile(index) => safari::open_in_profile_command(*index, url),
     }
@@ -48,8 +48,11 @@ mod tests {
     }
 
     #[test]
-    fn puts_the_url_after_the_open_arguments() {
-        let target = Target::Open(vec!["-b".into(), "com.apple.Safari".into()]);
+    fn puts_the_url_after_the_arguments() {
+        let target = Target::Run {
+            program: "/usr/bin/open".into(),
+            args: vec!["-b".into(), "com.apple.Safari".into()],
+        };
         let args: Vec<_> = command(&target, "https://x.y")
             .get_args()
             .map(|a| a.to_owned())

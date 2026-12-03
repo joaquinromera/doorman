@@ -77,10 +77,11 @@ fn offers_each_profile_of_an_installed_browser() {
     assert_eq!(titles, [("Chrome", "Personal"), ("Chrome", "Work")]);
     let app = app.to_string_lossy().to_string();
     let expected = ["-na", &app, "--args", "--profile-directory=Profile 3"];
-    assert_eq!(
-        choices[1].target,
-        Target::Open(expected.map(String::from).to_vec())
-    );
+    let target = Target::Run {
+        program: "/usr/bin/open".into(),
+        args: expected.map(String::from).to_vec(),
+    };
+    assert_eq!(choices[1].target, target);
 }
 
 #[test]
