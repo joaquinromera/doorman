@@ -6,7 +6,8 @@ which browser, and which profile, Safari profiles included.
 A Spotlight-like panel pops up. Type to filter, move with the arrow keys,
 open with Return or a click. Escape or a click elsewhere opens nothing.
 
-macOS 26 or later for now; Windows and Linux are planned.
+macOS 26 or later for now; Windows, Linux and more are in
+[ROADMAP.md](ROADMAP.md).
 
 ## What it finds
 
@@ -85,42 +86,6 @@ so the symptom of each is listed.
 
 If a permission seems on but does nothing, the entry belongs to an older
 signature: remove Doorman from that list with -, and add it again.
-
-## Undecided: fewer permissions
-
-Seven steps, five of them in Privacy & Security, is too much to ask of most
-people. What each permission buys and whether it can go:
-
-| Permission | Buys | Can it go? |
-|---|---|---|
-| Default browser | the whole point | no |
-| Other apps' data | Chrome profile names and pictures | hard: macOS 27 guards Chrome's folder |
-| Accessibility | listing Safari profiles, clicking the menu | hard: Safari offers no other way to list them |
-| Automation of System Events | clicking Safari's menu | yes: Accessibility can click the menu item itself, faster too |
-| Automation of Safari | putting the link in the new window | maybe: hand Safari the link once the new profile window is in front, if Safari then opens it in that profile; needs a test |
-| Full Disk Access | Safari profile symbols | already optional, so the docs could say so up front |
-
-Also planned:
-
-- Every permission tied to the feature it enables. With none granted,
-  Doorman still offers each browser, without profiles. A row in the
-  panel should say what is missing and open the right Settings page,
-  instead of profiles silently missing.
-- A Developer ID signature and notarization, which needs a paid Apple
-  Developer account (99 USD a year). Then System Settings lists the app as
-  a default browser, and permission prompts name a known developer.
-
-## Undecided: speed
-
-Click to panel takes about 290 ms on a quiet machine. About 180 ms of it
-is macOS starting the process and AppKit, before any of Doorman's
-code runs, so no cache helps there. Building and showing the panel takes
-about 60 ms; the measured parts are window creation (~12 ms), building the
-rows (~13 ms), fitting the panel's size (~13 ms) and putting it on screen
-(~24 ms).
-
-Staying resident, hidden between links, would drop it to roughly 20-40
-ms, at the cost of a process always running. Measuring that is pending.
 
 ## Development
 
