@@ -7,6 +7,7 @@ mod chromium_avatar;
 pub mod chromium_profile;
 pub mod initial;
 pub mod launch;
+mod order;
 #[cfg(target_os = "macos")]
 pub mod safari;
 #[cfg(target_os = "macos")]
@@ -35,6 +36,7 @@ pub fn all_choices() -> Vec<Choice> {
     let symbols = safari_symbols::symbols(&Path::new(&home).join(safari_symbols::DATABASE));
     let memory = app_support.join("Doorman/safari-profiles.json");
     choices.extend(safari::choices(&symbols, &memory));
+    order::arrange(&mut choices, &app_support.join("Doorman/order.txt"));
     choices
 }
 
@@ -48,5 +50,7 @@ pub fn all_choices() -> Vec<Choice> {
     let config = config.map(PathBuf::from);
     let home = env::var("HOME").unwrap_or_default();
     let config = config.unwrap_or_else(|| Path::new(&home).join(".config"));
-    chromium::choices(Path::new("/usr/bin"), &config)
+    let mut choices = chromium::choices(Path::new("/usr/bin"), &config);
+    order::arrange(&mut choices, &config.join("doorman/order.txt"));
+    choices
 }
