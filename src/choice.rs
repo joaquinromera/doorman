@@ -11,6 +11,9 @@ pub struct Choice {
     /// Shown in front of the browser icon when the profile has one.
     pub picture: Option<Picture>,
     pub target: Target,
+    /// What tells the row apart from all others from one link to the next,
+    /// even when two share a title.
+    pub id: String,
 }
 
 /// What stands for a profile in its row.
@@ -78,6 +81,7 @@ mod tests {
                 program: "browser".into(),
                 args: vec![],
             },
+            id: "Chrome".into(),
         }
     }
 
