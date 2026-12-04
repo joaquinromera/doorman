@@ -12,8 +12,12 @@ const OPEN_IN_NEW_WINDOW: &str = r#"
 on run argv
     set {wanted, itemName, pageAddress} to argv
     set wasRunning to application "Safari" is running
-    tell application "Safari" to activate
-    if not wasRunning then waitForStartup()
+    comeForward()
+    if not wasRunning then
+        waitForStartup()
+        -- A Safari still starting is not brought forward.
+        comeForward()
+    end if
     tell application "Safari" to set idsBefore to id of every window
     if wanted is "private" then
         clickPrivateWindow()
@@ -38,6 +42,12 @@ on run argv
     end tell
     error "Safari opened no window for the link"
 end run
+
+-- Not "activate": while a terminal holds secure keyboard entry macOS refuses
+-- it, and the script would wait two seconds for nothing.
+on comeForward()
+    do shell script "/usr/bin/open -b com.apple.Safari"
+end comeForward
 
 -- Safari ignores an address given to a window that is still opening, so give
 -- it until the tab takes it. By id: a position can move to another window.
@@ -132,6 +142,11 @@ mod tests {
         );
         let private = in_private_command("https://x.y");
         assert_eq!(arguments(&private), ["private", "", "https://x.y"]);
+    }
+
+    #[test]
+    fn brings_safari_forward_without_waiting_on_activate() {
+        assert!(!OPEN_IN_NEW_WINDOW.contains("to activate"));
     }
 
     #[test]
