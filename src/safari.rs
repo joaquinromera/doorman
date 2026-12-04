@@ -6,7 +6,7 @@ use crate::{
     choice::{Choice, Picture, Target},
     safari_menu,
 };
-use std::{collections::HashMap, path::Path, process::Command};
+use std::{collections::HashMap, process::Command};
 
 const SAFARI_APP: &str = "/Applications/Safari.app";
 
@@ -40,10 +40,11 @@ end run"#;
 /// is not running.
 // shortcut: profiles show only while Safari runs, cache them if that bothers.
 pub fn choices(symbols: &HashMap<String, String>) -> Vec<Choice> {
-    if !Path::new(SAFARI_APP).exists() {
-        return vec![];
-    }
-    let items = safari_menu::profile_items();
+    choices_for(&safari_menu::profile_items(), symbols)
+}
+
+/// One choice per entry of Safari's menu `items`, or plain Safari for none.
+fn choices_for(items: &[String], symbols: &HashMap<String, String>) -> Vec<Choice> {
     if items.is_empty() {
         return vec![plain_choice()];
     }
@@ -112,6 +113,23 @@ fn profile_name(menu_item: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn offers_plain_safari_without_profiles_and_each_profile_with_them() {
+        let titles = |items: &[&str]| {
+            let items: Vec<_> = items.iter().map(|&i| i.into()).collect();
+            let choices = choices_for(&items, &HashMap::new());
+            choices
+                .iter()
+                .map(|c| c.title().to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(titles(&[]), ["Safari"]);
+        assert_eq!(
+            titles(&["New Work Window", "New Me Window"]),
+            ["Work", "Me"]
+        );
+    }
 
     #[test]
     fn names_the_profile_from_its_menu_item() {

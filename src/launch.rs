@@ -70,6 +70,26 @@ mod tests {
         assert!(output.stdout.is_empty() && output.stderr.is_empty());
     }
 
+    fn run(program: &str) -> Target {
+        let (program, args) = (program.into(), vec![]);
+        Target::Run { program, args }
+    }
+
+    #[test]
+    fn reports_a_program_it_cannot_start() {
+        assert!(open(&run("/usr/bin/true"), "https://x.y").is_ok());
+        assert!(open(&run("/nonexistent/browser"), "https://x.y").is_err());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn opens_a_safari_profile_through_applescript() {
+        let command = command(&Target::SafariProfile(2), "https://x.y");
+        assert_eq!(command.get_program(), "/usr/bin/osascript");
+        let last: Vec<_> = command.get_args().skip(2).collect();
+        assert_eq!(last, ["2", "https://x.y"]);
+    }
+
     #[test]
     fn puts_the_url_after_the_arguments() {
         let target = Target::Run {

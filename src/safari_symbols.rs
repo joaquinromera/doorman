@@ -76,6 +76,21 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_profile_rows_of_a_tabs_database() {
+        let path = std::env::temp_dir().join(format!("doorman-tabs-{}.db", std::process::id()));
+        let db = Connection::open(&path).unwrap();
+        let sql = format!(
+            "CREATE TABLE bookmarks (title, extra_attributes, type, subtype);
+             INSERT INTO bookmarks VALUES (NULL, X'{DEFAULT_PROFILE}', 1, 2);
+             INSERT INTO bookmarks VALUES ('Work', NULL, 1, 2);"
+        );
+        db.execute_batch(&sql).unwrap();
+        let found = symbols(&path);
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(found, [(String::new(), "person.fill".into())].into());
+    }
+
+    #[test]
     fn finds_nothing_when_the_database_cannot_be_read() {
         assert!(symbols(Path::new("/nonexistent/SafariTabs.db")).is_empty());
     }

@@ -13,6 +13,7 @@ pub mod safari;
 mod safari_menu;
 #[cfg(target_os = "macos")]
 pub mod safari_symbols;
+#[cfg(target_os = "macos")]
 pub mod timing;
 
 use choice::Choice;
