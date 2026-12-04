@@ -12,11 +12,9 @@ const OPEN_IN_NEW_WINDOW: &str = r#"
 on run argv
     set {wanted, itemName, pageAddress} to argv
     set wasRunning to application "Safari" is running
-    comeForward()
     if not wasRunning then
-        waitForStartup()
-        -- A Safari still starting is not brought forward.
         comeForward()
+        waitForStartup()
     end if
     tell application "Safari" to set idsBefore to id of every window
     if wanted is "private" then
@@ -29,10 +27,17 @@ on run argv
     tell application "Safari"
         repeat 50 times
             repeat with w in windows
-                if idsBefore does not contain (id of w) then
+                -- Read once: w is a place in the list, which reorders.
+                set newId to id of w
+                if idsBefore does not contain newId then
+                    -- Only now: brought forward without a window, Safari
+                    -- would open a blank one. System Events also needs it
+                    -- in front to see a private window.
+                    my comeForward()
                     -- A private link must never reach a normal window.
-                    if wanted is not "private" or ((index of w) is 1 and my frontIsPrivate()) then
-                        my showInWindow(id of w, pageAddress)
+                    if wanted is not "private" or ((index of window id newId) is 1 and my frontIsPrivate()) then
+                        if not wasRunning then my closeStartupWindow(idsBefore)
+                        my showInWindow(newId, pageAddress)
                         return
                     end if
                 end if
@@ -48,6 +53,19 @@ end run
 on comeForward()
     do shell script "/usr/bin/open -b com.apple.Safari"
 end comeForward
+
+-- Safari opens a window of its own when it starts; close it if it is blank.
+-- shortcut: so is a single restored window left on a blank tab, which History
+-- can reopen; tell the two apart if that bites.
+on closeStartupWindow(windowIds)
+    if (count of windowIds) is not 1 then return
+    set startupId to contents of item 1 of windowIds
+    tell application "Safari"
+        if URL of current tab of window id startupId is missing value then
+            close window id startupId
+        end if
+    end tell
+end closeStartupWindow
 
 -- Safari ignores an address given to a window that is still opening, so give
 -- it until the tab takes it. By id: a position can move to another window.
@@ -100,9 +118,14 @@ on clickPrivateWindow()
 end clickPrivateWindow
 
 on frontIsPrivate()
-    tell application "System Events" to tell process "Safari"
-        return (value of attribute "AXTitle" of window 1) ends with ", Private Browsing"
-    end tell
+    try
+        tell application "System Events" to tell process "Safari"
+            return (value of attribute "AXTitle" of window 1) ends with ", Private Browsing"
+        end tell
+    on error
+        -- System Events lags behind a Safari only just brought forward.
+        return false
+    end try
 end frontIsPrivate
 "#;
 
