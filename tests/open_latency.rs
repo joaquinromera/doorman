@@ -54,7 +54,14 @@ fn headless_chrome(scratch: &Path) -> Target {
     };
     let data = format!("--user-data-dir={}", scratch.join("data").display());
     // A real keychain would put up a prompt nobody on CI can answer.
-    let flags = ["--headless=new", "--no-first-run", "--use-mock-keychain"];
+    // A virtual machine has no GPU to wait for.
+    let flags = [
+        "--headless=new",
+        "--no-first-run",
+        "--use-mock-keychain",
+        "--disable-gpu",
+        "--enable-logging",
+    ];
     args.extend(flags.map(String::from).into_iter().chain([data]));
     target
 }
@@ -66,7 +73,13 @@ fn time_open(target: &Target, scratch: &Path, run: usize) -> Duration {
     let started = Instant::now();
     launch::open(target, &url).unwrap();
     if asked.recv_timeout(GIVE_UP).is_err() {
-        panic!("Chrome never asked for the page; running:\n{}", processes());
+        let log = fs::read_to_string(scratch.join("data/chrome_debug.log")).unwrap_or_default();
+        let tail: Vec<_> = log.lines().rev().take(40).collect();
+        panic!(
+            "Chrome never asked for the page; running:\n{}\nits log, newest first:\n{}",
+            processes(),
+            tail.join("\n")
+        );
     }
     let took = started.elapsed();
     quit_chrome_using(scratch);
