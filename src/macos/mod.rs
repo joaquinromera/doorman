@@ -2,6 +2,7 @@
 
 mod app;
 mod avatar;
+mod drag;
 mod panel;
 mod picker;
 mod row;
