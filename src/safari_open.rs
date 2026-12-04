@@ -1,24 +1,20 @@
 //! Opens a link in a new Safari window of a profile, or in a private one.
-//! Safari has no launch option for either, so this clicks its menu through
-//! System Events.
+//! Safari has no launch option for either, so its menu has to be clicked:
+//! the script calls Doorman back for that, see safari_request.
 
 use std::process::Command;
 
-// Menus by position, not title, so other languages work: bar item 3 is File.
-// The private window item is found by its shortcut, Shift-Command-N.
-// shortcut: a private window is recognised by its English title only, so in
-// other languages it opens empty; add titles as people ask.
 const OPEN_IN_NEW_WINDOW: &str = r#"
 on run argv
-    set {wanted, itemName, pageAddress} to argv
+    set {wanted, itemName, pageAddress, helperPath} to argv
     set wasRunning to application "Safari" is running
     tell application "Safari" to activate
     if not wasRunning then waitForStartup()
     tell application "Safari" to set idsBefore to id of every window
     if wanted is "private" then
-        clickPrivateWindow()
+        askDoorman(helperPath, "--click-safari-private", "")
     else
-        clickProfileWindow(itemName)
+        askDoorman(helperPath, "--click-safari-profile", itemName)
     end if
     -- Find the new window by id: Safari does not always put it first, and
     -- an existing window must never be navigated away.
@@ -27,7 +23,7 @@ on run argv
             repeat with w in windows
                 if idsBefore does not contain (id of w) then
                     -- A private link must never reach a normal window.
-                    if wanted is not "private" or ((index of w) is 1 and my frontIsPrivate()) then
+                    if wanted is not "private" or ((index of w) is 1 and my askDoorman(helperPath, "--is-safari-front-private", "") is "yes") then
                         my showInWindow(id of w, pageAddress)
                         return
                     end if
@@ -71,29 +67,12 @@ on waitForStartup()
     end repeat
 end waitForStartup
 
-on clickProfileWindow(itemName)
-    tell application "System Events" to tell process "Safari"
-        click menu item itemName of menu 1 of menu item 1 of menu 1 of menu bar item 3 of menu bar 1
-    end tell
-end clickProfileWindow
-
-on clickPrivateWindow()
-    tell application "System Events" to tell process "Safari"
-        repeat with entry in menu items of menu 1 of menu bar item 3 of menu bar 1
-            if (value of attribute "AXMenuItemCmdChar" of entry) is "N" and (value of attribute "AXMenuItemCmdModifiers" of entry) is 1 then
-                click entry
-                return
-            end if
-        end repeat
-    end tell
-    error "Safari has no private window menu item"
-end clickPrivateWindow
-
-on frontIsPrivate()
-    tell application "System Events" to tell process "Safari"
-        return (value of attribute "AXTitle" of window 1) ends with ", Private Browsing"
-    end tell
-end frontIsPrivate
+-- Doorman has the Accessibility permission to click and read Safari. Never
+-- call this from inside a tell block, which would send the command to its app.
+on askDoorman(helperPath, requestFlag, itemName)
+    set shellLine to quoted form of helperPath & " " & requestFlag
+    return do shell script shellLine & " " & quoted form of itemName
+end askDoorman
 "#;
 
 /// Opens `url` in a new window of the profile whose menu item is `item`.
@@ -110,12 +89,15 @@ fn command(kind: &str, item: &str, url: &str) -> Command {
     // Names and the URL go in as arguments, never into the script text.
     let mut osascript = Command::new("/usr/bin/osascript");
     osascript.args(["-e", OPEN_IN_NEW_WINDOW, kind, item, url]);
+    // Doorman's own path, for the script to call it back.
+    osascript.arg(std::env::current_exe().unwrap_or_default());
     osascript
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::safari_request::{CLICK_PRIVATE, CLICK_PROFILE, IS_FRONT_PRIVATE};
     use std::process::Stdio;
 
     fn arguments(command: &Command) -> Vec<String> {
@@ -124,14 +106,23 @@ mod tests {
     }
 
     #[test]
-    fn passes_the_window_wanted_and_the_url_as_arguments() {
+    fn passes_the_window_wanted_the_url_and_doorman_as_arguments() {
+        let doorman = std::env::current_exe().unwrap();
+        let doorman = doorman.to_str().unwrap();
         let profile = in_profile_command("New Work Window", "https://x.y");
         assert_eq!(
             arguments(&profile),
-            ["profile", "New Work Window", "https://x.y"]
+            ["profile", "New Work Window", "https://x.y", doorman]
         );
         let private = in_private_command("https://x.y");
-        assert_eq!(arguments(&private), ["private", "", "https://x.y"]);
+        assert_eq!(arguments(&private), ["private", "", "https://x.y", doorman]);
+    }
+
+    #[test]
+    fn calls_doorman_back_with_flags_it_knows() {
+        for flag in [CLICK_PROFILE, CLICK_PRIVATE, IS_FRONT_PRIVATE] {
+            assert!(OPEN_IN_NEW_WINDOW.contains(flag), "{flag}");
+        }
     }
 
     #[test]

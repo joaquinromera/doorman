@@ -2,24 +2,36 @@
 //! menu says which profiles there are; safari_open clicks it.
 
 use crate::{
+    accessibility,
     choice::{Choice, Picture, Target},
     safari_memory, safari_menu,
 };
 use std::{collections::HashMap, path::Path};
 
 const SAFARI_APP: &str = "/Applications/Safari.app";
+const ACCESSIBILITY_PANE: &str =
+    "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
 
 /// One choice per Safari profile, showing its symbol from `symbols` (by
 /// profile title), or a plain Safari choice without profiles, then a private
 /// window. The menu last read is kept in `memory` for when Safari is closed.
+/// Without Accessibility, plain Safari and a row to allow it.
 pub fn choices(symbols: &HashMap<String, String>, memory: &Path) -> Vec<Choice> {
     let menu = safari_memory::latest(safari_menu::profile_items(), memory);
-    choices_for(menu.as_deref(), symbols)
+    choices_for(accessibility::is_trusted(), menu.as_deref(), symbols)
 }
 
 /// The choices for the profile menu's `items`. Without a menu ever read,
-/// only plain Safari: a private window needs the same permission to click.
-fn choices_for(items: Option<&[String]>, symbols: &HashMap<String, String>) -> Vec<Choice> {
+/// only plain Safari. Profiles and a private window need Accessibility to
+/// click, so without it they are left out.
+fn choices_for(
+    trusted: bool,
+    items: Option<&[String]>,
+    symbols: &HashMap<String, String>,
+) -> Vec<Choice> {
+    if !trusted {
+        return vec![plain_choice(), allow_accessibility_choice()];
+    }
     let Some(items) = items else {
         return vec![plain_choice()];
     };
@@ -30,6 +42,16 @@ fn choices_for(items: Option<&[String]>, symbols: &HashMap<String, String>) -> V
     }
     choices.push(private_choice());
     choices
+}
+
+fn allow_accessibility_choice() -> Choice {
+    Choice {
+        browser: "Safari".into(),
+        profile: Some("Allow Accessibility for profiles".into()),
+        app: SAFARI_APP.into(),
+        picture: Some(Picture::Symbol("lock.fill".into())),
+        target: Target::Settings(ACCESSIBILITY_PANE.into()),
+    }
 }
 
 fn private_choice() -> Choice {
@@ -96,7 +118,7 @@ mod tests {
     fn offers_each_profile_or_plain_safari_then_a_private_window() {
         let titles = |items: Option<&[&str]>| {
             let items = items.map(|i| i.iter().map(|&i| i.into()).collect::<Vec<_>>());
-            let choices = choices_for(items.as_deref(), &HashMap::new());
+            let choices = choices_for(true, items.as_deref(), &HashMap::new());
             let titles = choices.iter().map(|c| c.title().to_owned());
             titles.collect::<Vec<_>>()
         };
@@ -104,6 +126,16 @@ mod tests {
         assert_eq!(titles(Some(&[])), ["Safari", "Private"]);
         let two = ["New Work Window", "New Me Window"];
         assert_eq!(titles(Some(&two)), ["Work", "Me", "Private"]);
+    }
+
+    #[test]
+    fn asks_for_accessibility_in_place_of_remembered_profiles() {
+        let remembered = ["New Work Window".to_string()];
+        let choices = choices_for(false, Some(&remembered), &HashMap::new());
+        let titles: Vec<_> = choices.iter().map(Choice::title).collect();
+        assert_eq!(titles, ["Safari", "Allow Accessibility for profiles"]);
+        let pane = Target::Settings(ACCESSIBILITY_PANE.into());
+        assert_eq!(choices[1].target, pane);
     }
 
     #[test]

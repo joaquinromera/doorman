@@ -9,9 +9,9 @@ set -- --lcov --output-path "$report" \
     --lib --bins --test chromium_discovery --test discovery_on_this_machine \
     --test binary
 if [ "$(uname)" = Darwin ]; then
-    # shortcut: the AppKit panel and Safari's menu need a logged-in Mac with
+    # shortcut: the AppKit panel and driving Safari need a logged-in Mac with
     # permissions, so they are not measured; drop from here as tests cover them.
-    skipped='src/(macos/|main\.rs|safari_menu\.rs|timing\.rs)'
+    skipped='src/(macos/|main\.rs|accessibility\.rs|safari_menu\.rs|safari_click\.rs|timing\.rs)'
     cargo llvm-cov "$@" --ignore-filename-regex "$skipped"
 else
     scripts/headless.sh cargo llvm-cov "$@"

@@ -21,7 +21,8 @@ in [ROADMAP.md](ROADMAP.md).
   then a Private row. Safari has no way to launch either, so Doorman clicks
   its File menu for you. Doorman reads that menu while Safari is open and
   remembers it for when Safari is closed; until then there is only a plain
-  Safari row. A private window is recognised by its English title, so with
+  Safari row. Without Accessibility there is that row and one to allow it.
+  A private window is recognised by its English title, so with
   Safari in another language it opens without the link. With Full Disk
   Access each profile row shows the profile's symbol.
 
@@ -32,8 +33,11 @@ Flatpak ones are not found.
 
 ## Install on macOS
 
-Each step below is one we hit setting it up; skipping one fails silently,
-so the symptom of each is listed.
+Steps 1 to 3 are required, and are enough to offer every browser. Each
+later step enables one feature and can be skipped: 4 and 5 together
+Safari profiles and private windows, 6 Chrome-family profiles, and 7,
+optional, Safari's profile symbols. Each step is one we hit setting it up,
+so the symptom of skipping it is listed.
 
 1. **Signing certificate**, once per Mac. Asks for your password.
 
@@ -74,12 +78,12 @@ so the symptom of each is listed.
 4. **Accessibility**, for Safari profiles: System Settings > Privacy &
    Security > Accessibility, turn on Doorman, or add it with +. It
    reads Safari's File > New Window menu and clicks it. Symptom if skipped:
-   only a plain Safari row, and the panel takes seconds while macOS asks.
+   only a plain Safari row, and a row that opens this Settings page; picking
+   that row does not open the link.
 
-5. **Automation**, for Safari profiles: allow Doorman to control
-   System Events and Safari when asked, the first time you open a link in
-   a Safari profile. System Events clicks the profile's menu item; Safari
-   gets the link put into the new window.
+5. **Automation**, for Safari profiles: allow Doorman to control Safari
+   when asked, the first time you open a link in a Safari profile or private
+   window. Safari gets the link put into the new window.
 
 6. **Files & Folders**, for Chrome profiles: System Settings > Privacy &
    Security > Files & Folders, turn on Doorman's access to other

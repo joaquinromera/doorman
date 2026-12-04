@@ -36,6 +36,9 @@ pub enum Target {
     /// A new private Safari window.
     #[cfg(target_os = "macos")]
     SafariPrivate,
+    /// Open this System Settings pane and leave the link unopened.
+    #[cfg(target_os = "macos")]
+    Settings(String),
 }
 
 impl Choice {

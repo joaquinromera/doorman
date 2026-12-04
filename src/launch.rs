@@ -46,6 +46,12 @@ fn command(target: &Target, url: &str) -> Command {
         Target::SafariProfile(item) => crate::safari_open::in_profile_command(item, url),
         #[cfg(target_os = "macos")]
         Target::SafariPrivate => crate::safari_open::in_private_command(url),
+        #[cfg(target_os = "macos")]
+        Target::Settings(pane) => {
+            let mut open = Command::new("/usr/bin/open");
+            open.arg(pane);
+            open
+        }
     }
 }
 
@@ -94,6 +100,15 @@ mod tests {
             let command = command(&target, "https://x.y");
             assert_eq!(command.get_program(), "/usr/bin/osascript");
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn opens_a_settings_pane_without_the_link() {
+        let pane = "x-apple.systempreferences:com.apple.preference.security";
+        let command = command(&Target::Settings(pane.into()), "https://x.y");
+        assert_eq!(command.get_program(), "/usr/bin/open");
+        assert_eq!(command.get_args().collect::<Vec<_>>(), [pane]);
     }
 
     #[test]
