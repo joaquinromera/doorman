@@ -14,7 +14,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// A local cold start takes under a second; shared CI machines are slower.
+/// A local cold start takes under a second, and about 1.5 s on CI's Mac.
 const BUDGET: Duration = Duration::from_secs(3);
 // The first start of Chrome on a fresh machine can take very long.
 const GIVE_UP: Duration = Duration::from_secs(120);
@@ -60,7 +60,6 @@ fn headless_chrome(scratch: &Path) -> Target {
         "--no-first-run",
         "--use-mock-keychain",
         "--disable-gpu",
-        "--enable-logging",
     ];
     args.extend(flags.map(String::from).into_iter().chain([data]));
     target
@@ -73,13 +72,7 @@ fn time_open(target: &Target, scratch: &Path, run: usize) -> Duration {
     let started = Instant::now();
     launch::open(target, &url).unwrap();
     if asked.recv_timeout(GIVE_UP).is_err() {
-        let log = fs::read_to_string(scratch.join("data/chrome_debug.log")).unwrap_or_default();
-        let tail: Vec<_> = log.lines().rev().take(40).collect();
-        panic!(
-            "Chrome never asked for the page; running:\n{}\nits log, newest first:\n{}",
-            processes(),
-            tail.join("\n")
-        );
+        panic!("Chrome never asked for the page; running:\n{}", processes());
     }
     let took = started.elapsed();
     quit_chrome_using(scratch);
