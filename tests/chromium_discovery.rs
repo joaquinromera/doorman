@@ -5,7 +5,10 @@ use doorman::{
     choice::{Choice, Picture, Target},
     chromium,
 };
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{MAIN_SEPARATOR_STR, PathBuf},
+};
 
 #[cfg(target_os = "macos")]
 const CHROME: [&str; 2] = [
@@ -14,6 +17,11 @@ const CHROME: [&str; 2] = [
 ];
 #[cfg(target_os = "linux")]
 const CHROME: [&str; 2] = ["bin/google-chrome-stable", "config/google-chrome"];
+#[cfg(target_os = "windows")]
+const CHROME: [&str; 2] = [
+    "Program Files/Google/Chrome/Application/chrome.exe",
+    "AppData/Google/Chrome/User Data",
+];
 
 /// A scratch folder for one test, emptied when the test ends.
 struct Scratch(PathBuf);
@@ -26,8 +34,14 @@ impl Scratch {
         Self(dir)
     }
 
+    /// `relative` under the scratch folder, with the platform's separators,
+    /// so it compares equal to the paths discovery builds.
+    fn path(&self, relative: &str) -> PathBuf {
+        self.0.join(relative.replace('/', MAIN_SEPARATOR_STR))
+    }
+
     fn install_chrome(&self) -> PathBuf {
-        let app = self.0.join(CHROME[0]);
+        let app = self.path(CHROME[0]);
         fs::create_dir_all(app.parent().unwrap()).unwrap();
         fs::write(&app, b"").unwrap();
         app
@@ -55,12 +69,17 @@ impl Scratch {
     }
 
     fn data_dir(&self) -> PathBuf {
-        self.0.join(CHROME[1])
+        self.path(CHROME[1])
+    }
+
+    /// The fake applications folder and app data folder.
+    fn roots(&self) -> [PathBuf; 2] {
+        CHROME.map(|path| self.0.join(path.split('/').next().unwrap()))
     }
 
     fn choices(&self) -> Vec<Choice> {
-        let [app, data] = CHROME.map(|path| self.0.join(path.split('/').next().unwrap()));
-        chromium::choices(&app, &data)
+        let [applications, data] = self.roots();
+        chromium::choices(&[applications], &data)
     }
 }
 
@@ -100,7 +119,7 @@ fn open_with(app: &str, flags: &[&str]) -> Target {
     Target::Run { program, args }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(not(target_os = "macos"))]
 fn open_with(app: &str, flags: &[&str]) -> Target {
     let args = flags.iter().map(|&f| f.into()).collect();
     let program = app.into();
@@ -114,6 +133,16 @@ fn offers_the_default_profile_when_the_browser_never_ran() {
     let choices = scratch.choices();
     let titles: Vec<_> = choices.iter().map(Choice::title).collect();
     assert_eq!(titles, ["Default", "Private", "Guest"]);
+}
+
+#[test]
+fn finds_a_browser_in_any_of_the_applications_folders() {
+    let scratch = Scratch::new("folders");
+    let app = scratch.install_chrome();
+    let [applications, data] = scratch.roots();
+    let folders = [scratch.0.join("elsewhere"), applications];
+    let choices = chromium::choices(&folders, &data);
+    assert_eq!(choices[0].app, app.to_string_lossy());
 }
 
 #[test]

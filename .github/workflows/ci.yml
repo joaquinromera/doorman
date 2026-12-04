@@ -5,11 +5,16 @@ on:
     branches: [main]
   pull_request:
 
+# Git Bash on Windows, so every step reads the same on the three systems.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   check:
     strategy:
       matrix:
-        os: [macos-26, ubuntu-latest]
+        os: [macos-26, ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
