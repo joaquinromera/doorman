@@ -22,3 +22,23 @@ jobs:
       - run: gh release create "$GITHUB_REF_NAME" Doorman.zip --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
+
+  linux:
+    # Adds to the release the job above creates.
+    needs: release
+    # An older Ubuntu, so the binary runs on more than the newest distros.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release
+      # Laid out like the repository, which is what the install script expects.
+      - run: |
+          tar -czf doorman-linux-x86_64.tar.gz \
+            --transform 's,^,doorman-linux-x86_64/,' \
+            target/release/doorman linux scripts/install-linux.sh
+      - run: gh release upload "$GITHUB_REF_NAME" doorman-linux-x86_64.tar.gz
+        env:
+          GH_TOKEN: ${{ github.token }}
