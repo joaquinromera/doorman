@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Browsers opened behind a terminal using secure keyboard entry, or 2 s late.
+
 ## 0.2.0 - 2026-12-03
 
 ### Added
