@@ -38,11 +38,9 @@ struct Hours {
 /// Open `url` as the rules in `file` say. False when the panel has to ask:
 /// no rule matches, its row is gone, or it could not be launched.
 pub fn open_by_rule(file: &Path, url: &str, sender: Option<&Sender>, choices: &[Choice]) -> bool {
-    let Some(now) = local_time::now() else {
-        return false;
-    };
     let rules = read(file);
-    let rule = rules.iter().find(|rule| rule.matches(sender, now));
+    let first_match = |now| rules.iter().find(|rule| rule.matches(sender, now));
+    let rule = local_time::now().and_then(first_match);
     let choice = rule.and_then(|rule| rule.choice_in(choices));
     choice.is_some_and(|choice| launched(choice, url))
 }
