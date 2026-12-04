@@ -16,7 +16,8 @@ use std::{
 
 /// A local cold start takes under a second; shared CI machines are slower.
 const BUDGET: Duration = Duration::from_secs(3);
-const GIVE_UP: Duration = Duration::from_secs(30);
+// The first start of Chrome on a fresh machine can take very long.
+const GIVE_UP: Duration = Duration::from_secs(120);
 
 #[test]
 #[ignore = "starts a real browser; CI runs it"]
