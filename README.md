@@ -134,8 +134,8 @@ Links never leave your computer. Doorman reads each browser's profile list
 and pictures, and from Safari's tabs database only the profile rows, then
 hands the link to the browser you pick, nothing else.
 
-On macOS the panel asks the system to keep it out of screen capture. Sharing the whole
-screen in Google Meet on Safari leaves it out. Developers report that apps
+On macOS the panel asks the system to keep it out of screen capture.
+Sharing the whole screen in Google Meet on Safari leaves it out. Developers report that apps
 calling ScreenCaptureKit themselves can still capture such windows since
 macOS 15, so check before relying on it in Zoom, Teams, Slack, Chrome or a
 screen recorder. Sharing a single window or app never shows it, since the
