@@ -37,6 +37,8 @@ fn chrome_asks_for_the_page_within_its_budget() {
 }
 
 /// The Chrome row Doorman offers, told to stay unseen and to use `scratch`.
+// Linux has no other kind of target than Run.
+#[allow(irrefutable_let_patterns)]
 fn headless_chrome(scratch: &Path) -> Target {
     let applications = if cfg!(target_os = "macos") {
         "/Applications"

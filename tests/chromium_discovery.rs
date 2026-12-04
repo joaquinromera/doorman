@@ -93,6 +93,8 @@ fn offers_each_profile_of_an_installed_browser_then_its_private_and_guest_window
 }
 
 /// macOS runs a script given the browser then the flags, Linux the browser.
+// Linux has no other kind of target than Run.
+#[allow(irrefutable_let_patterns)]
 fn assert_opens(target: &Target, app: &str, flags: &[&str]) {
     let Target::Run { program, args } = target else {
         panic!("not a program: {target:?}");
