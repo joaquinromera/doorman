@@ -16,6 +16,16 @@ the default-browser setup are per platform, under `src/macos/` and
 - Browsers installed as Snap or Flatpak.
 - An icon of its own, and release builds.
 
+## Stale Safari profiles
+
+Doorman remembers Safari's profile menu to list profiles while Safari is
+closed, so a profile renamed or removed since it was last read stays
+listed, and its row opens nothing. When Doorman opens, check in the
+background that the remembered profiles are still current.
+
+Open question: Safari's menu can only be read while Safari runs. With it
+closed, the tabs database lists the profiles, but needs Full Disk Access.
+
 ## Order of browsers and profiles
 
 Let people rearrange the rows: which browser comes first, and which
