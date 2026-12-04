@@ -9,21 +9,24 @@ use std::{collections::HashMap, path::Path};
 
 const SAFARI_APP: &str = "/Applications/Safari.app";
 
-/// One choice per Safari profile, showing its symbol from `symbols` (by
-/// profile title), or a plain Safari choice without profiles, then a private
+/// One choice per Safari profile, showing its symbol from `profiles` (by
+/// title), or a plain Safari choice without profiles, then a private
 /// window. The menu last read is kept in `memory` for when Safari is closed.
-pub fn choices(symbols: &HashMap<String, String>, memory: &Path) -> Vec<Choice> {
+pub fn choices(profiles: &HashMap<String, Option<String>>, memory: &Path) -> Vec<Choice> {
     let menu = safari_memory::latest(safari_menu::profile_items(), memory);
-    choices_for(menu.as_deref(), symbols)
+    choices_for(menu.as_deref(), profiles)
 }
 
 /// The choices for the profile menu's `items`. Without a menu ever read,
 /// only plain Safari: a private window needs the same permission to click.
-fn choices_for(items: Option<&[String]>, symbols: &HashMap<String, String>) -> Vec<Choice> {
+fn choices_for(
+    items: Option<&[String]>,
+    profiles: &HashMap<String, Option<String>>,
+) -> Vec<Choice> {
     let Some(items) = items else {
         return vec![plain_choice()];
     };
-    let profile = |(i, item): (usize, &String)| profile_choice(i + 1, item, symbols);
+    let profile = |(i, item): (usize, &String)| profile_choice(i + 1, item, profiles);
     let mut choices: Vec<_> = items.iter().enumerate().map(profile).collect();
     if choices.is_empty() {
         choices.push(plain_choice());
@@ -56,9 +59,13 @@ fn plain_choice() -> Choice {
     }
 }
 
-fn profile_choice(index: usize, menu_item: &str, symbols: &HashMap<String, String>) -> Choice {
+fn profile_choice(
+    index: usize,
+    menu_item: &str,
+    profiles: &HashMap<String, Option<String>>,
+) -> Choice {
     let name = profile_name(menu_item);
-    let symbol = symbol_of(index, name, symbols).cloned();
+    let symbol = symbol_of(index, name, profiles).cloned();
     Choice {
         browser: "Safari".into(),
         profile: Some(name.into()),
@@ -73,10 +80,10 @@ fn profile_choice(index: usize, menu_item: &str, symbols: &HashMap<String, Strin
 fn symbol_of<'a>(
     index: usize,
     name: &str,
-    symbols: &'a HashMap<String, String>,
+    profiles: &'a HashMap<String, Option<String>>,
 ) -> Option<&'a String> {
-    let default = || symbols.get("").filter(|_| index == 1);
-    symbols.get(name).or_else(default)
+    let default = || profiles.get("").filter(|_| index == 1);
+    profiles.get(name).or_else(default)?.as_ref()
 }
 
 /// "New Work Window" becomes "Work"; other titles, such as other languages,
@@ -125,9 +132,9 @@ mod tests {
 
     #[test]
     fn shows_each_profile_symbol_and_the_untitled_one_on_the_default_profile() {
-        let symbols = [("", "person.fill"), ("Music", "guitars.fill")];
-        let symbols = symbols.map(|(t, s)| (t.into(), s.into())).into();
-        let picture = |index, item| profile_choice(index, item, &symbols).picture;
+        let profiles = [("", "person.fill"), ("Music", "guitars.fill")];
+        let profiles = profiles.map(|(t, s)| (t.into(), Some(s.into()))).into();
+        let picture = |index, item| profile_choice(index, item, &profiles).picture;
         let symbol = |name: &str| Some(Picture::Symbol(name.into()));
         assert_eq!(picture(1, "New Personal Window"), symbol("person.fill"));
         assert_eq!(picture(2, "New Music Window"), symbol("guitars.fill"));
