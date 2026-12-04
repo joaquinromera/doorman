@@ -62,9 +62,9 @@ fn time_open(target: &Target, scratch: &Path, run: usize) -> Duration {
     let asked = requests_for(listener, format!("GET /run{run} "));
     let started = Instant::now();
     launch::open(target, &url).unwrap();
-    asked
-        .recv_timeout(GIVE_UP)
-        .expect("Chrome never asked for the page");
+    if asked.recv_timeout(GIVE_UP).is_err() {
+        panic!("Chrome never asked for the page; running:\n{}", processes());
+    }
     let took = started.elapsed();
     quit_chrome_using(scratch);
     took
@@ -88,6 +88,20 @@ fn requests_for(listener: TcpListener, line_start: String) -> Receiver<()> {
         }
     });
     asked
+}
+
+/// The Chrome processes there are, to tell why one never asked.
+fn processes() -> String {
+    let listed = Command::new("pgrep").args(["-fil", "chrome"]).output();
+    let listed = listed.map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
+    let lines = listed.unwrap_or_default();
+    let short = |line: &str| line.chars().take(400).collect::<String>();
+    lines
+        .lines()
+        .take(6)
+        .map(short)
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// Only the Chrome started here has `scratch` in its arguments.
