@@ -18,13 +18,15 @@ the default-browser setup are per platform, under `src/macos/` and
 
 ## Stale Safari profiles
 
-Doorman remembers Safari's profile menu to list profiles while Safari is
-closed, so a profile renamed or removed since it was last read stays
-listed, and its row opens nothing. When Doorman opens, check in the
-background that the remembered profiles are still current.
+While Safari is closed, Doorman lists the profiles it remembers from its
+menu, less those the tabs database no longer has. Still missing:
 
-Open question: Safari's menu can only be read while Safari runs. With it
-closed, the tabs database lists the profiles, but needs Full Disk Access.
+- A profile renamed while Safari is closed drops out under its old name
+  and is not listed under the new one; a new profile is not listed either.
+  Opening Safari fixes both at the next link. The default profile, first in
+  the menu, always stays.
+- Without Full Disk Access nothing can be checked, and a removed or renamed
+  profile stays listed, with a row that opens nothing.
 
 ## Rules that skip the panel
 

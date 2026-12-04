@@ -16,6 +16,7 @@
 - Browsers opened behind a terminal using secure keyboard entry, or 2 s late.
 - A Safari row could open a blank window beside the link's.
 - A busy Safari could wipe the remembered Safari profiles.
+- Safari profiles removed while it was closed drop out, with Full Disk Access.
 
 ## 0.2.0 - 2026-12-03
 
