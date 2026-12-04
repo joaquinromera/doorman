@@ -5,9 +5,16 @@ here is promised or scheduled.
 
 ## Windows
 
-Discovery of browsers and profiles is plain Rust; the panel, launching and
-the default-browser setup are per platform, under `src/macos/` and
-`src/linux/` so far. Windows needs its own.
+Done: finding Chrome, Brave, Edge, Vivaldi and Chromium with their
+profiles, and the command that opens a link in each, tested in CI. Running
+`doorman` on Windows only says there is no picker yet, and fails.
+
+Left to do:
+
+- The picker panel.
+- Registering as a browser, so Doorman can be the default one.
+- Browsers installed from the Microsoft Store.
+- Check the Brave, Vivaldi and Chromium install paths on a real machine.
 
 ## Linux
 

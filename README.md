@@ -7,8 +7,8 @@ A Spotlight-like panel pops up. Type to filter, move with the arrow keys,
 open with Return or a click. ⌘1 to ⌘9 (Ctrl on Linux) open a row by its
 position. Escape opens nothing, and so does a click elsewhere on macOS.
 
-macOS 26 or later, or Linux with GTK 4.12 or later; Windows and more are
-in [ROADMAP.md](ROADMAP.md).
+macOS 26 or later, or Linux with GTK 4.12 or later. Windows has no picker
+yet; that and more are in [ROADMAP.md](ROADMAP.md).
 
 ## What it finds
 
