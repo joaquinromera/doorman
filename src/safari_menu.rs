@@ -1,7 +1,7 @@
 //! Finds things in Safari through the Accessibility API, in-process: a few
 //! milliseconds, where asking System Events through osascript took about 200.
 
-use crate::accessibility::{children, element, elements, first_child, number, text};
+use crate::accessibility::{children, element, elements, first_child, is_trusted, number, text};
 use objc2_app_kit::NSRunningApplication;
 use objc2_application_services::AXUIElement;
 use objc2_core_foundation::CFRetained;
@@ -16,6 +16,9 @@ const FILE_MENU_POSITION: usize = 2;
 /// profiles. None when the menu cannot be read: Safari is not running, or
 /// Doorman lacks Accessibility.
 pub fn profile_items() -> Option<Vec<String>> {
+    if !is_trusted() {
+        return None;
+    }
     let items = new_window_entries()?.into_iter();
     Some(items.filter_map(|item| text(&item, "AXTitle")).collect())
 }

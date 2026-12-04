@@ -74,7 +74,8 @@ so the symptom of each is listed.
 4. **Accessibility**, for Safari profiles: System Settings > Privacy &
    Security > Accessibility, turn on Doorman, or add it with +. It
    reads Safari's File > New Window menu and clicks it. Symptom if skipped:
-   only a plain Safari row, and the panel takes seconds while macOS asks.
+   only a plain Safari row, and a row that opens this Settings page; picking
+   that row does not open the link.
 
 5. **Automation**, for Safari profiles: allow Doorman to control Safari
    when asked, the first time you open a link in a Safari profile or private

@@ -1,8 +1,13 @@
 //! The few calls of the Accessibility API that Doorman makes.
 
-use objc2_application_services::{AXError, AXUIElement};
+use objc2_application_services::{AXError, AXIsProcessTrusted, AXUIElement};
 use objc2_core_foundation::{CFArray, CFNumber, CFRetained, CFString, CFType};
 use std::ptr::{self, NonNull};
+
+/// Whether Doorman has the Accessibility permission. Never prompts for it.
+pub fn is_trusted() -> bool {
+    unsafe { AXIsProcessTrusted() }
+}
 
 pub fn children(element: &AXUIElement) -> Vec<CFRetained<AXUIElement>> {
     elements(element, "AXChildren")

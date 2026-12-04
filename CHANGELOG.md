@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Without Accessibility, a Safari row opens the Settings page that allows it.
+
 ### Changed
 
 - Safari profiles no longer need permission to control System Events.
