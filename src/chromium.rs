@@ -20,7 +20,8 @@ struct Browser {
 }
 
 /// One choice per profile of every Chromium-family browser installed in
-/// `applications`, with profiles read from under `app_data`.
+/// `applications`, with profiles read from under `app_data`, and one for
+/// each browser's guest mode.
 pub fn choices(applications: &Path, app_data: &Path) -> Vec<Choice> {
     let installed = platform::BROWSERS
         .iter()
@@ -36,7 +37,8 @@ fn browser_choices(browser: &Browser, app: &str, app_data: &Path) -> Vec<Choice>
     let json = fs::read_to_string(data_dir.join("Local State")).unwrap_or_default();
     let profiles = profiles(&json).into_iter();
     let choice = |p: Profile| profile_choice(browser.name, app, p.picture(&data_dir), p);
-    profiles.map(choice).collect()
+    let guest = guest_choice(browser.name, app);
+    profiles.map(choice).chain([guest]).collect()
 }
 
 fn profile_choice(browser: &str, app: &str, picture: Picture, profile: Profile) -> Choice {
@@ -45,6 +47,17 @@ fn profile_choice(browser: &str, app: &str, picture: Picture, profile: Profile) 
         profile: Some(profile.name),
         app: app.into(),
         picture: Some(picture),
-        target: platform::target(app, &profile.dir),
+        target: platform::target(app, &format!("--profile-directory={}", profile.dir)),
+    }
+}
+
+/// A window that keeps no history or cookies once closed.
+fn guest_choice(browser: &str, app: &str) -> Choice {
+    Choice {
+        browser: browser.into(),
+        profile: Some("Guest".into()),
+        app: app.into(),
+        picture: Some(Picture::Initial(None)),
+        target: platform::target(app, "--guest"),
     }
 }

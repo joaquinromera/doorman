@@ -31,10 +31,10 @@ pub const BROWSERS: &[Browser] = &[
     },
 ];
 
-pub fn target(app: &str, profile_dir: &str) -> Target {
-    let directory = format!("--profile-directory={profile_dir}");
+/// How to start the browser at `app` with its `flag` saying which window.
+pub fn target(app: &str, flag: &str) -> Target {
     // -n hands the arguments to Chrome even when it is already running.
-    let args = ["-na", app, "--args", &directory];
+    let args = ["-na", app, "--args", flag];
     Target::Run {
         program: "/usr/bin/open".into(),
         args: args.map(String::from).to_vec(),
@@ -53,6 +53,6 @@ mod tests {
             program: "/usr/bin/open".into(),
             args: args.map(String::from).to_vec(),
         };
-        assert_eq!(target(app, "Profile 1"), expected);
+        assert_eq!(target(app, "--profile-directory=Profile 1"), expected);
     }
 }
