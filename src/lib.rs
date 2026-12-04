@@ -7,6 +7,7 @@ mod chromium_avatar;
 pub mod chromium_profile;
 pub mod initial;
 pub mod launch;
+pub mod order;
 #[cfg(target_os = "macos")]
 pub mod safari;
 #[cfg(target_os = "macos")]
@@ -21,9 +22,10 @@ pub mod safari_symbols;
 pub mod timing;
 
 use choice::Choice;
-#[cfg(target_os = "linux")]
-use std::path::PathBuf;
-use std::{env, path::Path};
+use std::{
+    env,
+    path::{Path, PathBuf},
+};
 
 /// Every browser and profile the picker can offer, discovered afresh so
 /// new profiles show up without a restart.
@@ -35,6 +37,7 @@ pub fn all_choices() -> Vec<Choice> {
     let symbols = safari_symbols::symbols(&Path::new(&home).join(safari_symbols::DATABASE));
     let memory = app_support.join("Doorman/safari-profiles.json");
     choices.extend(safari::choices(&symbols, &memory));
+    order::arrange(&mut choices, &order_file());
     choices
 }
 
@@ -42,9 +45,34 @@ pub fn all_choices() -> Vec<Choice> {
 /// new profiles show up without a restart.
 #[cfg(target_os = "linux")]
 pub fn all_choices() -> Vec<Choice> {
-    // Chrome looks for its data in the same place.
-    let config = env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
+    let mut choices = chromium::choices(Path::new("/usr/bin"), &config_dir());
+    order::arrange(&mut choices, &order_file());
+    choices
+}
+
+/// Keep the order of `choices` for the links to come.
+pub fn save_order(choices: &[Choice]) {
+    if let Err(error) = order::save(choices, &order_file()) {
+        eprintln!("doorman: could not save the order of the rows: {error}");
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn order_file() -> PathBuf {
     let home = env::var("HOME").unwrap_or_default();
-    let config = config.unwrap_or_else(|| Path::new(&home).join(".config"));
-    chromium::choices(Path::new("/usr/bin"), &config)
+    Path::new(&home).join("Library/Application Support/Doorman/order.txt")
+}
+
+#[cfg(target_os = "linux")]
+fn order_file() -> PathBuf {
+    config_dir().join("doorman/order.txt")
+}
+
+/// Where Chrome looks for its data too.
+#[cfg(target_os = "linux")]
+fn config_dir() -> PathBuf {
+    // Empty counts as unset, or paths would hang off the current folder.
+    let config = env::var_os("XDG_CONFIG_HOME").filter(|dir| !dir.is_empty());
+    let home = env::var("HOME").unwrap_or_default();
+    config.map_or_else(|| Path::new(&home).join(".config"), PathBuf::from)
 }

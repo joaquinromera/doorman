@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Drag rows by their handle to reorder browsers and profiles.
+
 ## 0.2.0 - 2026-12-03
 
 ### Added

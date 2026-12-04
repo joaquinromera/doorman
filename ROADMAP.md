@@ -26,12 +26,6 @@ background that the remembered profiles are still current.
 Open question: Safari's menu can only be read while Safari runs. With it
 closed, the tabs database lists the profiles, but needs Full Disk Access.
 
-## Order of browsers and profiles
-
-Let people rearrange the rows: which browser comes first, and which
-profile inside it. ⌘1 to ⌘9 open rows by position, so the order picked
-there is also what the shortcuts open, and has to stay put between links.
-
 ## Rules that skip the panel
 
 Pick the profile without asking when a rule matches, for example:

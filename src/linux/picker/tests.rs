@@ -7,6 +7,7 @@ use std::{
     cell::Cell,
     fs,
     path::{Path, PathBuf},
+    sync::Mutex,
     thread,
     time::Duration,
 };
@@ -120,4 +121,29 @@ fn a_browser_that_cannot_start_still_closes_the_picker() {
     let picker = show(&application(), url, vec![broken], move || done.set(true));
     picker.search.emit_activate();
     assert!(finished.get());
+}
+
+#[gtk::test]
+fn a_dropped_row_takes_the_new_place_and_the_order_is_kept() {
+    static KEPT: Mutex<String> = Mutex::new(String::new());
+    let shown = shown("dropped");
+    shown.picker.keep_order.set(|choices| {
+        *KEPT.lock().unwrap() = choices.iter().map(Choice::title).collect();
+    });
+    let list = shown.picker.rows.widget();
+    while list.width() == 0 {
+        glib::MainContext::default().iteration(true);
+    }
+    let controllers = list.observe_controllers();
+    let mut found = (0..controllers.n_items()).filter_map(|i| controllers.item(i));
+    let target = found
+        .find_map(|c| c.downcast::<gtk::DropTarget>().ok())
+        .unwrap();
+    let value = glib::BoxedValue(1u32.to_value());
+    assert!(target.emit_by_name::<bool>("drop", &[&value, &0f64, &1f64]));
+    assert_eq!(*KEPT.lock().unwrap(), "WorkHome");
+    // A row that is gone moves nothing.
+    shown.picker.move_row(5, 0);
+    shown.picker.search.emit_activate();
+    assert_eq!(recorded(&shown.opened[1]), "https://x.example");
 }

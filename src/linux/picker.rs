@@ -3,22 +3,27 @@
 //! managers where focus follows the mouse would drop the link.
 
 use super::{
+    drag,
     keys::{self, Command},
     rows::Rows,
+    views,
 };
-use doorman::{choice::Choice, launch};
-use gtk::{gdk, glib, pango, prelude::*};
-use std::rc::Rc;
-
-const WIDTH: i32 = 600;
+use doorman::{choice::Choice, launch, order};
+use gtk::{gdk, glib, prelude::*};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 pub struct Picker {
     url: String,
-    choices: Vec<Choice>,
+    choices: RefCell<Vec<Choice>>,
     window: gtk::ApplicationWindow,
     search: gtk::Entry,
     rows: Rows,
     on_finish: Box<dyn Fn()>,
+    /// Where a new order of the rows goes; tests keep it off the disk.
+    keep_order: Cell<fn(&[Choice])>,
 }
 
 /// Show the picker for `url`; `on_finish` runs once something is picked or
@@ -32,6 +37,7 @@ pub fn show(
     let picker = Rc::new(Picker::new(app, url, choices, Box::new(on_finish)));
     listen_to_search(&picker);
     listen_to_rows(&picker);
+    listen_to_drops(&picker);
     listen_to_keys(&picker);
     listen_to_close(&picker);
     picker.show_matching_rows();
@@ -56,6 +62,14 @@ fn listen_to_rows(picker: &Rc<Picker>) {
     let this = picker.clone();
     picker.rows.widget().connect_row_activated(move |_, row| {
         this.open(this.rows.choice_at(row.index() as usize));
+    });
+}
+
+fn listen_to_drops(picker: &Rc<Picker>) {
+    let this = picker.clone();
+    drag::on_row_dropped(picker.rows.widget(), move |from, to| {
+        this.move_row(from, to);
+        this.keep_order.get()(&this.choices.borrow());
     });
 }
 
@@ -87,8 +101,9 @@ impl Picker {
         choices: Vec<Choice>,
         on_finish: Box<dyn Fn()>,
     ) -> Self {
-        let (search, rows) = (search_entry(), Rows::new());
-        let window = window(app, &content(&search, &url, rows.widget()));
+        let (search, rows) = (views::search_entry(), Rows::new());
+        let window = views::window(app, &views::content(&search, &url, rows.widget()));
+        let choices = RefCell::new(choices);
         Self {
             url,
             choices,
@@ -96,6 +111,7 @@ impl Picker {
             search,
             rows,
             on_finish,
+            keep_order: Cell::new(doorman::save_order),
         }
     }
 
@@ -119,70 +135,34 @@ impl Picker {
 
     /// Open the choice at `index`, if there is one, and go away.
     fn open(&self, index: Option<usize>) {
-        let Some(choice) = index.map(|i| &self.choices[i]) else {
+        let Some(index) = index else {
             return;
         };
-        if let Err(error) = launch::open(&choice.target, &self.url) {
-            eprintln!("doorman: could not open {}: {error}", choice.title());
-        }
+        self.launch(index);
         self.window.close();
     }
 
-    fn show_matching_rows(&self) {
-        self.rows.show_matching(&self.choices, &self.search.text());
+    fn launch(&self, index: usize) {
+        let choice = &self.choices.borrow()[index];
+        if let Err(error) = launch::open(&choice.target, &self.url) {
+            eprintln!("doorman: could not open {}: {error}", choice.title());
+        }
     }
-}
 
-fn window(app: &gtk::Application, content: &gtk::Box) -> gtk::ApplicationWindow {
-    let window = gtk::ApplicationWindow::builder()
-        .application(app)
-        .title("Doorman")
-        .decorated(false)
-        .resizable(false)
-        .child(content)
-        .build();
-    window.set_transient_for(Some(&unseen_parent()));
-    window
-}
+    /// Put the choice of the row at position `from` where the row at `to` is.
+    fn move_row(&self, from: usize, to: usize) {
+        let choices = (self.rows.choice_at(from), self.rows.choice_at(to));
+        let (Some(from), Some(to)) = choices else {
+            return;
+        };
+        order::move_choice(&mut self.choices.borrow_mut(), from, to);
+        self.show_matching_rows();
+    }
 
-/// Tiling window managers such as i3 float a window that has a parent, and
-/// would otherwise stretch the picker over the screen.
-fn unseen_parent() -> gtk::Window {
-    let parent = gtk::Window::new();
-    // The parent needs a surface to be named, but is never shown.
-    WidgetExt::realize(&parent);
-    parent
-}
-
-fn content(search: &gtk::Entry, url: &str, rows: &gtk::ListBox) -> gtk::Box {
-    let content = gtk::Box::new(gtk::Orientation::Vertical, 10);
-    content.add_css_class("picker");
-    content.set_size_request(WIDTH, -1);
-    content.append(search);
-    content.append(&link_label(url));
-    content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-    content.append(rows);
-    content
-}
-
-fn search_entry() -> gtk::Entry {
-    let search = gtk::Entry::builder().placeholder_text("Open with…").build();
-    search.set_icon_from_icon_name(
-        gtk::EntryIconPosition::Primary,
-        Some("system-search-symbolic"),
-    );
-    search.add_css_class("search");
-    search
-}
-
-/// The link, shortened in the middle so both its site and its end show.
-fn link_label(url: &str) -> gtk::Label {
-    let link = gtk::Label::new(Some(url));
-    link.set_ellipsize(pango::EllipsizeMode::Middle);
-    link.set_max_width_chars(60);
-    link.set_xalign(0.0);
-    link.add_css_class("link");
-    link
+    fn show_matching_rows(&self) {
+        self.rows
+            .show_matching(&self.choices.borrow(), &self.search.text());
+    }
 }
 
 #[cfg(test)]

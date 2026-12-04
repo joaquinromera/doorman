@@ -4,6 +4,7 @@
 use super::row;
 use objc2::rc::Retained;
 use objc2_app_kit::{NSBox, NSStackView, NSView};
+use objc2_foundation::NSRect;
 use std::cell::{Cell, RefCell};
 
 pub struct Rows {
@@ -60,6 +61,39 @@ impl Rows {
         let is_view = |row: &NSView| std::ptr::eq(row, view);
         let found = shown.iter().find(|(row, _)| is_view(row));
         found.map(|(_, choice)| *choice)
+    }
+
+    /// The choice of the row at height `y` in the stack.
+    pub fn choice_under(&self, y: f64) -> Option<usize> {
+        let shown = self.shown.borrow();
+        let covers = |row: &NSBox| {
+            let frame = row.frame();
+            (frame.origin.y..frame.origin.y + frame.size.height).contains(&y)
+        };
+        let found = shown.iter().find(|(row, _)| covers(row));
+        found.map(|(_, choice)| *choice)
+    }
+
+    /// Where the row opening `choice` is in the stack.
+    pub fn frame_of(&self, choice: usize) -> Option<NSRect> {
+        let shown = self.shown.borrow();
+        let found = shown.iter().find(|row| row.1 == choice);
+        found.map(|(row, _)| row.frame())
+    }
+
+    /// Blank out the row opening `choice`, and show all the others.
+    pub fn leave_gap(&self, choice: Option<usize>) {
+        for (row, opens) in self.shown.borrow().iter() {
+            row.setAlphaValue(if Some(*opens) == choice { 0.0 } else { 1.0 });
+        }
+    }
+
+    /// Highlight the row opening `choice`, if it is shown.
+    pub fn highlight_choice(&self, choice: usize) {
+        let found = self.shown.borrow().iter().position(|row| row.1 == choice);
+        if let Some(position) = found {
+            self.highlight(position);
+        }
     }
 
     fn highlight(&self, position: usize) {
