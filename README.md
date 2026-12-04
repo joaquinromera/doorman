@@ -120,6 +120,7 @@ work but are untested.
 
 ```sh
 cargo test                       # unit, integration and latency tests
+scripts/coverage.sh              # fails on untested lines; cargo-llvm-cov
 # the rest is macOS only
 scripts/bundle-macos.sh && scripts/bench-launch.py
 ```
@@ -133,6 +134,10 @@ the panel up and takes keyboard focus for a moment.
 To release, rename Unreleased in [CHANGELOG.md](CHANGELOG.md) to the new
 version and date, set that version in `Cargo.toml`, and push a `v` tag such
 as `v0.2.0`. The release takes its notes from that section.
+
+On Linux the window tests need a display: `scripts/headless.sh cargo test`
+gives them a hidden one, using weston. CI requires every measured line to
+be tested; the macOS panel and Safari's menu are not measured.
 
 ## Privacy
 
