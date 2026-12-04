@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-03
+
 ### Added
 
 - Linux support: a GTK picker and an install script, tried on i3 over X11.
