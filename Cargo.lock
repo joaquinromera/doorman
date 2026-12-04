@@ -71,6 +71,7 @@ name = "doorman"
 version = "0.2.0"
 dependencies = [
  "gtk4",
+ "libc",
  "objc2",
  "objc2-app-kit",
  "objc2-application-services",
