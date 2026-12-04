@@ -7,7 +7,7 @@ use super::{
     rows::Rows,
     views::PickerViews,
 };
-use doorman::{choice::Choice, launch, order, timing};
+use doorman::{choice::Choice, launch, timing};
 use objc2::{
     DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send,
     rc::Retained,
@@ -20,6 +20,8 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSNotification, NSObject, NSObjectProtocol};
 use std::cell::{Cell, RefCell};
+
+mod reorder;
 
 pub struct State {
     url: String,
@@ -74,9 +76,7 @@ define_class!(
         #[unsafe(method(rowsDragged:))]
         fn rows_dragged(&self, pan: &NSPanGestureRecognizer) {
             let state = self.ivars();
-            let move_row = |from, to| self.move_row(from, to);
-            let drop = || doorman::save_order(&state.choices.borrow());
-            state.drag.follow(pan, &state.rows, move_row, drop);
+            state.drag.follow(pan, &state.rows, self);
         }
     }
 );
@@ -128,14 +128,6 @@ impl Picker {
         views.panel.on_shortcut(Box::new(open_row));
         // On the stack, which stays while rows are rebuilt under the pointer.
         unsafe { drag::listen(&views.rows, self, sel!(rowsDragged:), self.mtm()) };
-    }
-
-    /// Put the choice at `from` where `to` is, and show it highlighted.
-    fn move_row(&self, from: usize, to: usize) {
-        order::move_choice(&mut self.ivars().choices.borrow_mut(), from, to);
-        self.show_matching_rows();
-        self.ivars().rows.highlight_choice(to);
-        self.ivars().views.rows.layoutSubtreeIfNeeded();
     }
 
     /// Open the row at `position`, if the filter left that many.
