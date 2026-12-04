@@ -14,8 +14,9 @@ in [ROADMAP.md](ROADMAP.md).
 
 - Chrome, Brave, Edge, Vivaldi and Chromium, one row per profile, with the
   picture Chrome shows for it: the account photo, the built-in avatar
-  picked, or the initial on the profile's color. Each also gets a Guest
-  row, which opens a window that keeps nothing once closed.
+  picked, or the initial on the profile's color. Each also gets a Private
+  row, for a window that keeps no history, and a Guest row, which also
+  leaves out your bookmarks, extensions and settings.
 - On macOS, Safari, one row per profile while Safari is running, plain Safari
   otherwise. Safari has no way to launch a profile, so Doorman clicks
   File > New Window > New *Profile* Window for you. With Full Disk Access

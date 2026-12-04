@@ -20,8 +20,8 @@ struct Browser {
 }
 
 /// One choice per profile of every Chromium-family browser installed in
-/// `applications`, with profiles read from under `app_data`, and one for
-/// each browser's guest mode.
+/// `applications`, with profiles read from under `app_data`, followed by its
+/// private window and its guest mode.
 pub fn choices(applications: &Path, app_data: &Path) -> Vec<Choice> {
     let installed = platform::BROWSERS
         .iter()
@@ -37,8 +37,14 @@ fn browser_choices(browser: &Browser, app: &str, app_data: &Path) -> Vec<Choice>
     let json = fs::read_to_string(data_dir.join("Local State")).unwrap_or_default();
     let profiles = profiles(&json).into_iter();
     let choice = |p: Profile| profile_choice(browser.name, app, p.picture(&data_dir), p);
-    let guest = guest_choice(browser.name, app);
-    profiles.map(choice).chain([guest]).collect()
+    // A private window keeps no history, guest mode also leaves out the
+    // profile's bookmarks, extensions and settings.
+    let windows = [
+        ("Private", private_flag(browser.name)),
+        ("Guest", "--guest"),
+    ];
+    let windows = windows.map(|(title, flag)| window_choice(browser.name, app, title, flag));
+    profiles.map(choice).chain(windows).collect()
 }
 
 fn profile_choice(browser: &str, app: &str, picture: Picture, profile: Profile) -> Choice {
@@ -51,13 +57,31 @@ fn profile_choice(browser: &str, app: &str, picture: Picture, profile: Profile) 
     }
 }
 
-/// A window that keeps no history or cookies once closed.
-fn guest_choice(browser: &str, app: &str) -> Choice {
+fn private_flag(browser: &str) -> &'static str {
+    match browser {
+        "Edge" => "--inprivate",
+        _ => "--incognito",
+    }
+}
+
+/// A row for a kind of window that belongs to no profile in the list.
+fn window_choice(browser: &str, app: &str, title: &str, flag: &str) -> Choice {
     Choice {
         browser: browser.into(),
-        profile: Some("Guest".into()),
+        profile: Some(title.into()),
         app: app.into(),
         picture: Some(Picture::Initial(None)),
-        target: platform::target(app, "--guest"),
+        target: platform::target(app, flag),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asks_each_browser_for_a_private_window_in_its_own_words() {
+        assert_eq!(private_flag("Edge"), "--inprivate");
+        assert_eq!(private_flag("Chrome"), "--incognito");
     }
 }
