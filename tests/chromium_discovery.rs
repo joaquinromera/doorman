@@ -60,7 +60,7 @@ impl Scratch {
 
     fn choices(&self) -> Vec<Choice> {
         let [app, data] = CHROME.map(|path| self.0.join(path.split('/').next().unwrap()));
-        chromium::choices(&app, &data)
+        chromium::choices(chromium::BROWSERS, &app, &data)
     }
 }
 
@@ -161,4 +161,47 @@ fn shows_a_built_in_avatar_once_chrome_has_downloaded_it() {
     let dragon = Picture::Photo(dragon.to_string_lossy().into());
     let initial = || Some(Picture::Initial(None));
     assert_eq!(pictures, [Some(dragon), initial(), initial(), initial()]);
+}
+
+/// A fake browser at `app` whose one profile, in `data_dir`, is named "Work".
+#[cfg(target_os = "linux")]
+fn install_with_work_profile(scratch: &Scratch, app: &str, data_dir: &str) -> PathBuf {
+    let app = scratch.0.join(app);
+    fs::create_dir_all(app.parent().unwrap()).unwrap();
+    fs::write(&app, b"").unwrap();
+    let data_dir = scratch.0.join(data_dir);
+    fs::create_dir_all(&data_dir).unwrap();
+    let json = r#"{"profile":{"info_cache":{"Default":{"name":"Work"}}}}"#;
+    fs::write(data_dir.join("Local State"), json).unwrap();
+    app
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn finds_a_flatpak_browser_and_its_profiles() {
+    let scratch = Scratch::new("flatpak");
+    let data_dir = ".var/app/com.google.Chrome/config/google-chrome";
+    let app = install_with_work_profile(&scratch, "exports/bin/com.google.Chrome", data_dir);
+    let [bin, data] = ["exports/bin", ".var/app"].map(|dir| scratch.0.join(dir));
+    let choices = chromium::choices(chromium::FLATPAKS, &bin, &data);
+    let first = (choices[0].browser.as_str(), choices[0].title());
+    assert_eq!(first, ("Chrome", "Work"));
+    let work = "--profile-directory=Default";
+    assert_eq!(
+        choices[0].target,
+        open_with(&app.to_string_lossy(), &[work])
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn finds_snap_browsers_and_their_profiles() {
+    let scratch = Scratch::new("snap");
+    install_with_work_profile(&scratch, "bin/chromium", "snap/chromium/common/chromium");
+    let brave_data = "snap/brave/current/.config/BraveSoftware/Brave-Browser";
+    install_with_work_profile(&scratch, "bin/brave", brave_data);
+    let choices = chromium::choices(chromium::SNAPS, &scratch.0.join("bin"), &scratch.0);
+    let work = choices.iter().filter(|c| c.title() == "Work");
+    let browsers: Vec<_> = work.map(|c| c.browser.as_str()).collect();
+    assert_eq!(browsers, ["Chromium", "Brave"]);
 }

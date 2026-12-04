@@ -14,7 +14,7 @@ const BADGE: i32 = 18;
 
 /// A SIZE-square widget standing for `choice`.
 pub fn choice_icon(choice: &Choice) -> gtk::Widget {
-    let browser = gtk::Image::from_icon_name(&icon_name(&choice.app));
+    let browser = browser_icon(&choice.app);
     let Some(picture) = &choice.picture else {
         browser.set_pixel_size(SIZE);
         return browser.upcast();
@@ -27,6 +27,23 @@ pub fn choice_icon(choice: &Choice) -> gtk::Widget {
     icon.add_overlay(&browser);
     icon.set_valign(gtk::Align::Center);
     icon.upcast()
+}
+
+/// The icon of the browser at `executable`, or a generic one when the icon
+/// theme has none by its name, as happens with some Snaps.
+fn browser_icon(executable: &str) -> gtk::Image {
+    let image = gtk::Image::new();
+    let theme = gtk::IconTheme::for_display(&image.display());
+    image.set_icon_name(Some(&themed_or_generic(&theme, icon_name(executable))));
+    image
+}
+
+fn themed_or_generic(theme: &gtk::IconTheme, name: String) -> String {
+    if theme.has_icon(&name) {
+        name
+    } else {
+        "web-browser".into()
+    }
 }
 
 /// The themed icon of the browser at `executable`: packages name the icon
@@ -119,6 +136,18 @@ mod tests {
             u32::from_ne_bytes(data[at..at + 4].try_into().unwrap())
         };
         assert_eq!((pixel(18, 18), pixel(0, 0)), (0xFF11_2233, 0));
+    }
+
+    #[gtk::test]
+    fn shows_a_generic_browser_icon_when_the_theme_lacks_the_browsers_own() {
+        let icon = png("themed");
+        let name = icon.file_stem().unwrap().to_string_lossy().into_owned();
+        let theme = gtk::IconTheme::new();
+        theme.set_search_path(&[icon.parent().unwrap()]);
+        assert_eq!(themed_or_generic(&theme, name.clone()), name);
+        let missing = themed_or_generic(&theme, "no-such-browser".into());
+        assert_eq!(missing, "web-browser");
+        std::fs::remove_file(icon).unwrap();
     }
 
     #[test]

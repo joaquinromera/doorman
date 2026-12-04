@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- Linux: Snap and Flatpak Chromium browsers are listed (untested, none was run).
+- Linux: Doorman has its own icon.
+- Releases include a prebuilt Linux x86_64 tarball.
+
+### Fixed
+
+- Linux: a browser whose icon the theme lacks shows a generic browser icon.
+
 ## 0.2.0 - 2026-12-03
 
 ### Added
