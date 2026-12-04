@@ -178,6 +178,7 @@ impl Picker {
             eprintln!("doorman: could not open {}: {error}", choice.title());
         }
         self.ivars().views.panel.orderOut(None);
+        timing::mark("picker closed");
         (self.ivars().on_finish)();
     }
 }
