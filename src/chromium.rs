@@ -5,7 +5,10 @@ use crate::{
     choice::{Choice, Picture},
     chromium_profile::{Profile, last_used_dir, profiles},
 };
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 #[cfg_attr(target_os = "linux", path = "chromium/linux.rs")]
 #[cfg_attr(target_os = "macos", path = "chromium/macos.rs")]
@@ -19,17 +22,22 @@ struct Browser {
     data_dir: &'static str,
 }
 
-/// One choice per profile of every Chromium-family browser installed in
-/// `applications`, with profiles read from under `app_data`, followed by its
-/// private window and its guest mode.
-pub fn choices(applications: &Path, app_data: &Path) -> Vec<Choice> {
+/// One choice per profile of every Chromium-family browser installed in one
+/// of the `applications` folders, with profiles read from under `app_data`,
+/// followed by its private window and its guest mode.
+pub fn choices(applications: &[impl AsRef<Path>], app_data: &Path) -> Vec<Choice> {
     let installed = platform::BROWSERS
         .iter()
-        .map(|b| (b, applications.join(b.app)));
-    let installed = installed.filter(|(_, app)| app.exists());
+        .filter_map(|b| Some((b, installed_app(applications, b.app)?)));
     let choices =
         installed.flat_map(|(b, app)| browser_choices(b, &app.to_string_lossy(), app_data));
     choices.collect()
+}
+
+/// Where `app` is, in the first of the `applications` folders that has it.
+fn installed_app(applications: &[impl AsRef<Path>], app: &str) -> Option<PathBuf> {
+    let mut paths = applications.iter().map(|folder| folder.as_ref().join(app));
+    paths.find(|path| path.exists())
 }
 
 fn browser_choices(browser: &Browser, app: &str, app_data: &Path) -> Vec<Choice> {

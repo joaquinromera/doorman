@@ -31,7 +31,7 @@ use std::{env, path::Path};
 pub fn all_choices() -> Vec<Choice> {
     let home = env::var("HOME").unwrap_or_default();
     let app_support = Path::new(&home).join("Library/Application Support");
-    let mut choices = chromium::choices(Path::new("/Applications"), &app_support);
+    let mut choices = chromium::choices(&["/Applications"], &app_support);
     let symbols = safari_symbols::symbols(&Path::new(&home).join(safari_symbols::DATABASE));
     let memory = app_support.join("Doorman/safari-profiles.json");
     choices.extend(safari::choices(&symbols, &memory));
@@ -46,5 +46,5 @@ pub fn all_choices() -> Vec<Choice> {
     let config = env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
     let home = env::var("HOME").unwrap_or_default();
     let config = config.unwrap_or_else(|| Path::new(&home).join(".config"));
-    chromium::choices(Path::new("/usr/bin"), &config)
+    chromium::choices(&["/usr/bin"], &config)
 }

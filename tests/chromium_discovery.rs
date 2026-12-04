@@ -58,9 +58,14 @@ impl Scratch {
         self.0.join(CHROME[1])
     }
 
+    /// The fake applications folder and app data folder.
+    fn roots(&self) -> [PathBuf; 2] {
+        CHROME.map(|path| self.0.join(path.split('/').next().unwrap()))
+    }
+
     fn choices(&self) -> Vec<Choice> {
-        let [app, data] = CHROME.map(|path| self.0.join(path.split('/').next().unwrap()));
-        chromium::choices(&app, &data)
+        let [applications, data] = self.roots();
+        chromium::choices(&[applications], &data)
     }
 }
 
@@ -114,6 +119,16 @@ fn offers_the_default_profile_when_the_browser_never_ran() {
     let choices = scratch.choices();
     let titles: Vec<_> = choices.iter().map(Choice::title).collect();
     assert_eq!(titles, ["Default", "Private", "Guest"]);
+}
+
+#[test]
+fn finds_a_browser_in_any_of_the_applications_folders() {
+    let scratch = Scratch::new("folders");
+    let app = scratch.install_chrome();
+    let [applications, data] = scratch.roots();
+    let folders = [scratch.0.join("elsewhere"), applications];
+    let choices = chromium::choices(&folders, &data);
+    assert_eq!(choices[0].app, app.to_string_lossy());
 }
 
 #[test]
