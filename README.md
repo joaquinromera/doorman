@@ -129,6 +129,10 @@ prints each startup step, then median, p90 and worst click to panel; it
 fails when the median passes `--budget-ms`, 300 by default. Each run pops
 the panel up and takes keyboard focus for a moment.
 
+To release, rename Unreleased in [CHANGELOG.md](CHANGELOG.md) to the new
+version and date, set that version in `Cargo.toml`, and push a `v` tag such
+as `v0.2.0`. The release takes its notes from that section.
+
 ## Privacy
 
 Links never leave your computer. Doorman reads each browser's profile list

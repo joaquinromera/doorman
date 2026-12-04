@@ -19,6 +19,7 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      - run: scripts/release-notes.sh 0.1.0
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       # tests/latency.rs is left out: its budgets are for a real Mac with
