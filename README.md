@@ -132,7 +132,9 @@ scripts/bundle-macos.sh && scripts/bench-launch.py
 budget. `scripts/bench-launch.py` opens links the way a click does and
 prints each startup step, then median, p90 and worst click to panel; it
 fails when the median passes `--budget-ms`, 300 by default. Each run pops
-the panel up and takes keyboard focus for a moment.
+the panel up and takes keyboard focus for a moment. With `--resident` it
+measures one instance that stays running instead; see Speed in
+[ROADMAP.md](ROADMAP.md).
 
 To release, rename Unreleased in [CHANGELOG.md](CHANGELOG.md) to the new
 version and date, set that version in `Cargo.toml` and
