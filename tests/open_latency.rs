@@ -5,10 +5,11 @@
 use doorman::{choice::Target, chromium, launch};
 use std::{
     env, fs,
-    io::{BufRead, BufReader, ErrorKind},
+    io::{BufRead, BufReader},
     net::TcpListener,
     path::Path,
     process::Command,
+    sync::mpsc::{self, Receiver},
     thread,
     time::{Duration, Instant},
 };
@@ -55,34 +56,36 @@ fn headless_chrome(scratch: &Path) -> Target {
 
 fn time_open(target: &Target, scratch: &Path, run: usize) -> Duration {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    listener.set_nonblocking(true).unwrap();
     let url = format!("http://{}/run{run}", listener.local_addr().unwrap());
+    let asked = requests_for(listener, format!("GET /run{run} "));
     let started = Instant::now();
     launch::open(target, &url).unwrap();
-    wait_for_request(&listener, &format!("GET /run{run} "), started);
+    asked
+        .recv_timeout(GIVE_UP)
+        .expect("Chrome never asked for the page");
     let took = started.elapsed();
     quit_chrome_using(scratch);
     took
 }
 
-fn wait_for_request(listener: &TcpListener, line_start: &str, started: Instant) {
-    while started.elapsed() < GIVE_UP {
-        match listener.accept() {
-            Ok((stream, _)) => {
-                stream.set_nonblocking(false).unwrap();
-                stream.set_read_timeout(Some(GIVE_UP)).unwrap();
+/// Hears of each request on `listener` starting with `line_start`.
+fn requests_for(listener: TcpListener, line_start: String) -> Receiver<()> {
+    let (heard, asked) = mpsc::channel();
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let (heard, line_start) = (heard.clone(), line_start.clone());
+            // Chrome may open a spare connection that sends nothing, so each
+            // is read apart.
+            thread::spawn(move || {
                 let mut line = String::new();
-                // A connection opened ahead of need sends nothing.
                 let _ = BufReader::new(stream).read_line(&mut line);
-                if line.starts_with(line_start) {
-                    return;
+                if line.starts_with(&line_start) {
+                    let _ = heard.send(());
                 }
-            }
-            Err(e) if e.kind() == ErrorKind::WouldBlock => thread::sleep(Duration::from_millis(5)),
-            Err(e) => panic!("no connection: {e}"),
+            });
         }
-    }
-    panic!("Chrome never asked for the page");
+    });
+    asked
 }
 
 /// Only the Chrome started here has `scratch` in its arguments.
