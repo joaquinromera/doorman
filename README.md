@@ -27,8 +27,11 @@ in [ROADMAP.md](ROADMAP.md).
 
 The browser's own icon sits smaller on the corner of a profile's picture.
 
-On Linux, browsers installed as distro packages in `/usr/bin`; Snap and
-Flatpak ones are not found.
+On Linux, Doorman looks for those browsers as distro packages in `/usr/bin`
+and as Flatpaks, installed system-wide or for your user, and for Chromium and
+Brave as Snaps in `/snap/bin`. The Snap and Flatpak support is untested: it
+follows documented and reported paths, and none has been run. A Flatpak
+installed both system-wide and for your user is listed twice.
 
 ## Install on macOS
 
@@ -101,10 +104,17 @@ signature: remove Doorman from that list with -, and add it again.
 Tried on Ubuntu 26.04 with i3 on X11. Other desktops and Wayland should
 work but are untested.
 
-1. **Build dependencies**: Rust 1.92 or later and GTK's headers. On Ubuntu
-   or Debian, `sudo apt install cargo libgtk-4-dev`.
+1. **Get it**, one of two ways:
 
-2. **Build and install** into `~/.local/bin`, registered as a browser:
+   - Prebuilt, for x86_64 with GTK 4.12+ and glibc 2.39+ (Ubuntu 24.04 or
+     later): download `doorman-linux-x86_64.tar.gz` from the latest release
+     that has it, then `tar -xzf doorman-linux-x86_64.tar.gz` and
+     `cd doorman-linux-x86_64`.
+   - From source: clone the repository, with Rust 1.92 or later and GTK's
+     headers. On Ubuntu or Debian, `sudo apt install cargo libgtk-4-dev`.
+
+2. **Install** into `~/.local/bin`, registered as a browser; from source,
+   this builds first:
 
    ```sh
    scripts/install-linux.sh
@@ -137,7 +147,8 @@ the panel up and takes keyboard focus for a moment.
 To release, rename Unreleased in [CHANGELOG.md](CHANGELOG.md) to the new
 version and date, set that version in `Cargo.toml` and
 `macos/Info.plist`, and push a `v` tag such
-as `v0.2.0`. The release takes its notes from that section.
+as `v0.2.0`. The release takes its notes from that section, and carries the
+macOS app and a Linux build.
 
 On Linux the window tests need a display: `scripts/headless.sh cargo test`
 gives them a hidden one, using weston. CI requires every measured line to

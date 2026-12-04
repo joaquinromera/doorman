@@ -13,8 +13,6 @@ the default-browser setup are per platform, under `src/macos/` and
 
 - Try GNOME, KDE, Sway and Hyprland: where the picker appears, whether it
   floats, and whether it gets the keyboard when another app opens a link.
-- Browsers installed as Snap or Flatpak.
-- An icon of its own, and release builds.
 
 ## Stale Safari profiles
 
