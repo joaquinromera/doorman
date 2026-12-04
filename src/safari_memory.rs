@@ -30,7 +30,13 @@ mod tests {
         assert_eq!(latest(None, &file), None);
         let items = vec!["New Work Window".to_string()];
         assert_eq!(latest(Some(items.clone()), &file), Some(items.clone()));
-        assert_eq!(latest(None, &file), Some(items));
+        assert_eq!(latest(None, &file), Some(items.clone()));
+        // The same menu again leaves the file alone.
+        let saved = fs::File::options().write(true).open(&file).unwrap();
+        saved.set_modified(std::time::UNIX_EPOCH).unwrap();
+        latest(Some(items), &file);
+        let modified = fs::metadata(&file).unwrap().modified().unwrap();
+        assert_eq!(modified, std::time::UNIX_EPOCH);
         assert_eq!(latest(Some(vec![]), &file), Some(vec![]));
         assert_eq!(latest(None, &file), Some(vec![]));
         fs::write(&file, "not json").unwrap();
