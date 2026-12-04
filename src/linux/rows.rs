@@ -59,6 +59,12 @@ impl Rows {
         self.shown.borrow().get(position).copied()
     }
 
+    /// Highlight the row opening `choice`, or the first if it isn't shown.
+    pub fn highlight_choice(&self, choice: usize) {
+        let position = self.shown.borrow().iter().position(|&c| c == choice);
+        self.highlight(position.unwrap_or(0));
+    }
+
     fn highlighted(&self) -> usize {
         self.list
             .selected_row()

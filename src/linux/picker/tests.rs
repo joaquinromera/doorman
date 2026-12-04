@@ -135,15 +135,63 @@ fn a_dropped_row_takes_the_new_place_and_the_order_is_kept() {
         glib::MainContext::default().iteration(true);
     }
     let controllers = list.observe_controllers();
-    let mut found = (0..controllers.n_items()).filter_map(|i| controllers.item(i));
-    let target = found
+    let found = || (0..controllers.n_items()).filter_map(|i| controllers.item(i));
+    let source = found()
+        .find_map(|c| c.downcast::<gtk::DragSource>().ok())
+        .unwrap();
+    let target = found()
         .find_map(|c| c.downcast::<gtk::DropTarget>().ok())
         .unwrap();
-    let value = glib::BoxedValue(1u32.to_value());
-    assert!(target.emit_by_name::<bool>("drop", &[&value, &0f64, &1f64]));
+    // The drag carries the choice of the row grabbed, by its handle.
+    let row = list.row_at_index(1).unwrap().child().unwrap();
+    let handle = row
+        .last_child()
+        .unwrap()
+        .compute_bounds(list)
+        .unwrap()
+        .center();
+    let at = [
+        &f64::from(handle.x()) as &dyn ToValue,
+        &f64::from(handle.y()),
+    ];
+    let carried = source.emit_by_name::<Option<gdk::ContentProvider>>("prepare", &at);
+    let carried = carried.unwrap().value(glib::Type::U32).unwrap();
+    let drop = |value: &glib::Value| {
+        let value = glib::BoxedValue(value.clone());
+        target.emit_by_name::<bool>("drop", &[&value, &0f64, &1f64])
+    };
+    assert!(drop(&carried));
     assert_eq!(*KEPT.lock().unwrap(), "WorkHome");
-    // A row that is gone moves nothing.
-    shown.picker.move_row(5, 0);
+    // Dropped where it already is, once the rebuilt rows are laid out,
+    // nothing is kept.
+    while list.row_at_index(0).unwrap().width() == 0 {
+        glib::MainContext::default().iteration(true);
+    }
+    KEPT.lock().unwrap().clear();
+    assert!(drop(&0u32.to_value()));
+    assert_eq!(*KEPT.lock().unwrap(), "");
+    // Onto itself, or below the rows, nothing moves.
+    assert!(!shown.picker.move_row(0, 0));
+    assert!(!shown.picker.move_row(0, 5));
+    // The row dropped stays highlighted.
     shown.picker.search.emit_activate();
     assert_eq!(recorded(&shown.opened[1]), "https://x.example");
+}
+
+#[gtk::test]
+fn a_row_dragged_while_searching_moves_among_all_rows() {
+    let titles = ["Home", "Work", "Wonder"];
+    let choices = titles.map(|t| choice(t, None)).into();
+    let picker = show(&application(), "https://x.example".into(), choices, || {});
+    picker.keep_order.set(|_| {});
+    picker.search.set_text("W");
+    let list = picker.rows.widget();
+    while list.width() == 0 {
+        glib::MainContext::default().iteration(true);
+    }
+    // Wonder, second on screen, onto Work, first on screen; Home is hidden.
+    let carried = picker.rows.choice_at(1).unwrap();
+    assert!(picker.move_row(carried, 0));
+    let order: String = picker.choices.borrow().iter().map(Choice::title).collect();
+    assert_eq!(order, "HomeWonderWork");
 }

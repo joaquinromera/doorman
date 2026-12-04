@@ -66,10 +66,12 @@ fn listen_to_rows(picker: &Rc<Picker>) {
 }
 
 fn listen_to_drops(picker: &Rc<Picker>) {
-    let this = picker.clone();
-    drag::on_row_dropped(picker.rows.widget(), move |from, to| {
-        this.move_row(from, to);
-        this.keep_order.get()(&this.choices.borrow());
+    let (this, that) = (picker.clone(), picker.clone());
+    let carry = move |position| that.rows.choice_at(position);
+    drag::on_row_dropped(picker.rows.widget(), carry, move |choice, onto| {
+        if this.move_row(choice, onto) {
+            this.keep_order.get()(&this.choices.borrow());
+        }
     });
 }
 
@@ -149,14 +151,16 @@ impl Picker {
         }
     }
 
-    /// Put the choice of the row at position `from` where the row at `to` is.
-    fn move_row(&self, from: usize, to: usize) {
-        let choices = (self.rows.choice_at(from), self.rows.choice_at(to));
-        let (Some(from), Some(to)) = choices else {
-            return;
+    /// Put `choice` where the row at position `onto` is, still highlighted;
+    /// whether it moved.
+    fn move_row(&self, choice: usize, onto: usize) -> bool {
+        let Some(to) = self.rows.choice_at(onto).filter(|&to| to != choice) else {
+            return false;
         };
-        order::move_choice(&mut self.choices.borrow_mut(), from, to);
+        order::move_choice(&mut self.choices.borrow_mut(), choice, to);
         self.show_matching_rows();
+        self.rows.highlight_choice(to);
+        true
     }
 
     fn show_matching_rows(&self) {

@@ -78,8 +78,10 @@ mod tests {
         assert_eq!(texts(choice_row(&plain, None).upcast_ref()), ["Chrome"]);
     }
 
+    // shortcut: GTK 4 can't send a real press from a test, so this only runs
+    // the claim; that a click on the handle opens nothing is tried by hand.
     #[gtk::test]
-    fn a_click_on_the_handle_goes_no_further() {
+    fn claiming_a_click_on_the_handle_runs() {
         let handle = handle();
         let click = handle.observe_controllers().item(0).unwrap();
         let click = click.downcast::<gtk::GestureClick>().unwrap();
