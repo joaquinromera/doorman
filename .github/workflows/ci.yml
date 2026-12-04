@@ -25,5 +25,8 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       # Runs the tests, and fails when a line goes untested.
       - run: scripts/coverage.sh
+      # A first launch would wait on a prompt nobody on CI can answer.
+      - if: runner.os == 'macOS'
+        run: sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app"
       # Fails when a picked browser takes too long to ask for the page.
       - run: cargo test --release --test open_latency -- --ignored --nocapture
