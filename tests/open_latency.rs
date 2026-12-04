@@ -52,7 +52,9 @@ fn headless_chrome(scratch: &Path) -> Target {
         panic!("Chrome is not run as a program");
     };
     let data = format!("--user-data-dir={}", scratch.join("data").display());
-    args.extend(["--headless=new".into(), "--no-first-run".into(), data]);
+    // A real keychain would put up a prompt nobody on CI can answer.
+    let flags = ["--headless=new", "--no-first-run", "--use-mock-keychain"];
+    args.extend(flags.map(String::from).into_iter().chain([data]));
     target
 }
 
