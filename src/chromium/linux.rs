@@ -32,11 +32,11 @@ pub const BROWSERS: &[Browser] = &[
     },
 ];
 
-/// How to start the browser at `app` with its `flag` saying which window.
-pub fn target(app: &str, flag: &str) -> Target {
+/// How to start the browser at `app` with `flags` saying which window.
+pub fn target(app: &str, flags: &[&str]) -> Target {
     Target::Run {
         program: app.into(),
-        args: vec![flag.into()],
+        args: flags.iter().map(|&f| f.into()).collect(),
     }
 }
 
@@ -51,6 +51,6 @@ mod tests {
             program: app.into(),
             args: vec!["--profile-directory=Profile 1".into()],
         };
-        assert_eq!(target(app, "--profile-directory=Profile 1"), expected);
+        assert_eq!(target(app, &["--profile-directory=Profile 1"]), expected);
     }
 }

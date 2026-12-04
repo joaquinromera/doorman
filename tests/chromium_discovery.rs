@@ -75,7 +75,8 @@ fn offers_each_profile_of_an_installed_browser_then_its_private_and_guest_window
     let scratch = Scratch::new("profiles");
     let app = scratch.install_chrome();
     scratch.write_local_state(
-        r#"{"profile":{"info_cache":{"Default":{"name":"Personal"},"Profile 3":{"name":"Work"}}}}"#,
+        r#"{"profile":{"last_used":"Profile 3",
+            "info_cache":{"Default":{"name":"Personal"},"Profile 3":{"name":"Work"}}}}"#,
     );
     let choices = scratch.choices();
     let titles: Vec<_> = choices
@@ -86,21 +87,22 @@ fn offers_each_profile_of_an_installed_browser_then_its_private_and_guest_window
     assert_eq!(titles, expected);
     let app = app.to_string_lossy();
     let work = "--profile-directory=Profile 3";
-    assert_eq!(choices[1].target, open_with(&app, work));
-    assert_eq!(choices[2].target, open_with(&app, "--incognito"));
-    assert_eq!(choices[3].target, open_with(&app, "--guest"));
+    assert_eq!(choices[1].target, open_with(&app, &[work]));
+    assert_eq!(choices[2].target, open_with(&app, &[work, "--incognito"]));
+    assert_eq!(choices[3].target, open_with(&app, &["--guest"]));
 }
 
 #[cfg(target_os = "macos")]
-fn open_with(app: &str, flag: &str) -> Target {
-    let args = ["-na", app, "--args", flag].map(String::from).to_vec();
+fn open_with(app: &str, flags: &[&str]) -> Target {
+    let args = [&["-na", app, "--args"], flags].concat();
+    let args = args.into_iter().map(String::from).collect();
     let program = "/usr/bin/open".into();
     Target::Run { program, args }
 }
 
 #[cfg(target_os = "linux")]
-fn open_with(app: &str, flag: &str) -> Target {
-    let args = vec![flag.into()];
+fn open_with(app: &str, flags: &[&str]) -> Target {
+    let args = flags.iter().map(|&f| f.into()).collect();
     let program = app.into();
     Target::Run { program, args }
 }

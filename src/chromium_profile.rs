@@ -32,6 +32,15 @@ pub fn profiles(local_state: &str) -> Vec<Profile> {
         .collect()
 }
 
+/// The folder of the profile used last, or of the first one when `Local
+/// State` names none that is still there: naming another would create it.
+pub fn last_used_dir<'a>(local_state: &str, profiles: &'a [Profile]) -> &'a str {
+    let json: Value = serde_json::from_str(local_state).unwrap_or_default();
+    let last = json["profile"]["last_used"].as_str();
+    let used = profiles.iter().find(|p| Some(p.dir.as_str()) == last);
+    used.or(profiles.first()).map_or("Default", |p| &p.dir)
+}
+
 impl Profile {
     /// What Chrome shows for the profile, found under the browser's
     /// `data_dir`: its photo, else its built-in avatar, else its initial.
@@ -122,6 +131,15 @@ mod tests {
             profiles(json)[0].photo_file.as_deref(),
             Some("Google Profile Picture.png")
         );
+    }
+
+    #[test]
+    fn remembers_the_last_used_profile_while_it_exists() {
+        let known = [profile("Default", "Me"), profile("Profile 1", "Work")];
+        let used = |dir| format!(r#"{{"profile":{{"last_used":"{dir}"}}}}"#);
+        assert_eq!(last_used_dir(&used("Profile 1"), &known), "Profile 1");
+        assert_eq!(last_used_dir(&used("Profile 9"), &known), "Default");
+        assert_eq!(last_used_dir("", &known), "Default");
     }
 
     #[test]
