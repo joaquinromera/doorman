@@ -35,3 +35,31 @@ fn label(text: &str, class: &str) -> gtk::Label {
     label.add_css_class(class);
     label
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::linux::testing::choice;
+
+    /// The text of every label inside `widget`, top to bottom.
+    fn texts(widget: &gtk::Widget) -> Vec<String> {
+        if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+            return vec![label.text().into()];
+        }
+        let children = std::iter::successors(widget.first_child(), |w| w.next_sibling());
+        children.flat_map(|child| texts(&child)).collect()
+    }
+
+    #[gtk::test]
+    fn shows_the_profile_over_its_browser_with_the_shortcut() {
+        let row = choice_row(&choice("Work", None), Some(2));
+        assert_eq!(texts(row.upcast_ref()), ["Work", "Chrome", "Ctrl+2"]);
+    }
+
+    #[gtk::test]
+    fn shows_only_the_browser_without_a_profile_or_shortcut() {
+        let mut plain = choice("unused", None);
+        plain.profile = None;
+        assert_eq!(texts(choice_row(&plain, None).upcast_ref()), ["Chrome"]);
+    }
+}

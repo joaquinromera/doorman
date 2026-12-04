@@ -72,10 +72,9 @@ fn show_next_picker(app: &gtk::Application, links: &Rc<Links>) {
 fn load_style() {
     let style = gtk::CssProvider::new();
     style.load_from_string(include_str!("style.css"));
-    if let Some(display) = gdk::Display::default() {
-        let priority = gtk::STYLE_PROVIDER_PRIORITY_APPLICATION;
-        gtk::style_context_add_provider_for_display(&display, &style, priority);
-    }
+    let display = gdk::Display::default().expect("GTK starts only with a display");
+    let priority = gtk::STYLE_PROVIDER_PRIORITY_APPLICATION;
+    gtk::style_context_add_provider_for_display(&display, &style, priority);
 }
 
 #[cfg(test)]
@@ -94,6 +93,17 @@ mod tests {
         assert_eq!((app.windows().len(), links.waiting.borrow().len()), (1, 0));
         app.windows()[0].close();
         assert!(app.windows().is_empty() && !links.picking.get());
+    }
+
+    #[gtk::test]
+    fn queues_a_link_that_arrives_while_a_picker_is_up() {
+        let (app, links) = (testing::application(), Rc::new(Links::default()));
+        for url in ["https://a.example", "https://b.example"] {
+            pick_for(&app, &links, [url.to_string()].into_iter());
+        }
+        assert_eq!((app.windows().len(), links.waiting.borrow().len()), (1, 1));
+        app.windows()[0].close();
+        app.windows()[0].close();
     }
 
     #[gtk::test]
