@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Reorder browsers and profiles by editing `order.txt`.
+
 ## 0.2.0 - 2026-12-03
 
 ### Added
