@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Safari profiles removed while it was closed drop out, with Full Disk Access.
+
 ## 0.2.0 - 2026-12-03
 
 ### Added

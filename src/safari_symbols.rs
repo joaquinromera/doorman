@@ -1,6 +1,6 @@
-//! The SF Symbol each Safari profile shows, read from Safari's own database.
-//! macOS lets only apps with Full Disk Access read it; without that nothing
-//! is found and Safari rows keep Safari's icon.
+//! Safari's profiles and the SF Symbol each shows, read from Safari's own
+//! database. macOS lets only apps with Full Disk Access read it; without that
+//! nothing is found and Safari rows keep Safari's icon.
 
 use objc2::rc::Retained;
 use objc2_foundation::{
@@ -12,11 +12,12 @@ use std::{collections::HashMap, path::Path};
 /// Safari's tabs database, where profiles are folder rows.
 pub const DATABASE: &str = "Library/Containers/com.apple.Safari/Data/Library/Safari/SafariTabs.db";
 
-/// Symbol names by profile title; the default profile's title is empty.
-pub fn symbols(database: &Path) -> HashMap<String, String> {
+/// Every profile's title with its symbol name, if it has one; the default
+/// profile's title is empty.
+pub fn profiles(database: &Path) -> HashMap<String, Option<String>> {
     let rows = profile_rows(database).unwrap_or_default();
-    let symbol = |(title, plist): (String, Vec<u8>)| Some((title, symbol_name(&plist)?));
-    rows.into_iter().filter_map(symbol).collect()
+    let profile = |(title, plist): (String, Vec<u8>)| (title, symbol_name(&plist));
+    rows.into_iter().map(profile).collect()
 }
 
 fn profile_rows(database: &Path) -> rusqlite::Result<Vec<(String, Vec<u8>)>> {
@@ -85,13 +86,14 @@ mod tests {
              INSERT INTO bookmarks VALUES ('Work', NULL, 1, 2);"
         );
         db.execute_batch(&sql).unwrap();
-        let found = symbols(&path);
+        let found = profiles(&path);
         std::fs::remove_file(&path).unwrap();
-        assert_eq!(found, [(String::new(), "person.fill".into())].into());
+        let default = (String::new(), Some("person.fill".into()));
+        assert_eq!(found, [default, ("Work".into(), None)].into());
     }
 
     #[test]
     fn finds_nothing_when_the_database_cannot_be_read() {
-        assert!(symbols(Path::new("/nonexistent/SafariTabs.db")).is_empty());
+        assert!(profiles(Path::new("/nonexistent/SafariTabs.db")).is_empty());
     }
 }
