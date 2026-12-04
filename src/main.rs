@@ -17,3 +17,10 @@ fn main() {
 fn main() -> gtk::glib::ExitCode {
     linux::run()
 }
+
+// shortcut: discovery and launching only, replace once Windows has a picker.
+#[cfg(target_os = "windows")]
+fn main() -> std::process::ExitCode {
+    eprintln!("Doorman has no picker on Windows yet");
+    std::process::ExitCode::FAILURE
+}

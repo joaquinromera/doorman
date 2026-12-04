@@ -5,7 +5,10 @@ use doorman::{
     choice::{Choice, Picture, Target},
     chromium,
 };
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{MAIN_SEPARATOR_STR, PathBuf},
+};
 
 #[cfg(target_os = "macos")]
 const CHROME: [&str; 2] = [
@@ -14,6 +17,11 @@ const CHROME: [&str; 2] = [
 ];
 #[cfg(target_os = "linux")]
 const CHROME: [&str; 2] = ["bin/google-chrome-stable", "config/google-chrome"];
+#[cfg(target_os = "windows")]
+const CHROME: [&str; 2] = [
+    "Program Files/Google/Chrome/Application/chrome.exe",
+    "AppData/Google/Chrome/User Data",
+];
 
 /// A scratch folder for one test, emptied when the test ends.
 struct Scratch(PathBuf);
@@ -26,8 +34,14 @@ impl Scratch {
         Self(dir)
     }
 
+    /// `relative` under the scratch folder, with the platform's separators,
+    /// so it compares equal to the paths discovery builds.
+    fn path(&self, relative: &str) -> PathBuf {
+        self.0.join(relative.replace('/', MAIN_SEPARATOR_STR))
+    }
+
     fn install_chrome(&self) -> PathBuf {
-        let app = self.0.join(CHROME[0]);
+        let app = self.path(CHROME[0]);
         fs::create_dir_all(app.parent().unwrap()).unwrap();
         fs::write(&app, b"").unwrap();
         app
@@ -55,7 +69,7 @@ impl Scratch {
     }
 
     fn data_dir(&self) -> PathBuf {
-        self.0.join(CHROME[1])
+        self.path(CHROME[1])
     }
 
     /// The fake applications folder and app data folder.
@@ -105,7 +119,7 @@ fn open_with(app: &str, flags: &[&str]) -> Target {
     Target::Run { program, args }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(not(target_os = "macos"))]
 fn open_with(app: &str, flags: &[&str]) -> Target {
     let args = flags.iter().map(|&f| f.into()).collect();
     let program = app.into();

@@ -21,9 +21,11 @@ pub mod safari_symbols;
 pub mod timing;
 
 use choice::Choice;
-#[cfg(target_os = "linux")]
+use std::env;
+#[cfg(not(target_os = "windows"))]
+use std::path::Path;
+#[cfg(not(target_os = "macos"))]
 use std::path::PathBuf;
-use std::{env, path::Path};
 
 /// Every browser and profile the picker can offer, discovered afresh so
 /// new profiles show up without a restart.
@@ -47,4 +49,15 @@ pub fn all_choices() -> Vec<Choice> {
     let home = env::var("HOME").unwrap_or_default();
     let config = config.unwrap_or_else(|| Path::new(&home).join(".config"));
     chromium::choices(&["/usr/bin"], &config)
+}
+
+/// Every browser and profile the picker can offer, discovered afresh so
+/// new profiles show up without a restart.
+#[cfg(target_os = "windows")]
+pub fn all_choices() -> Vec<Choice> {
+    // Browsers install for everyone or for one user.
+    let roots = ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"];
+    let applications: Vec<_> = roots.into_iter().filter_map(env::var_os).collect();
+    let app_data = PathBuf::from(env::var_os("LOCALAPPDATA").unwrap_or_default());
+    chromium::choices(&applications, &app_data)
 }

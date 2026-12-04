@@ -77,9 +77,15 @@ mod tests {
         Target::Run { program, args }
     }
 
+    // Any program that is there and exits by itself will do.
+    #[cfg(windows)]
+    const PRESENT: &str = "whoami.exe";
+    #[cfg(not(windows))]
+    const PRESENT: &str = "/usr/bin/true";
+
     #[test]
     fn reports_a_program_it_cannot_start() {
-        assert!(open(&run("/usr/bin/true"), "https://x.y").is_ok());
+        assert!(open(&run(PRESENT), "https://x.y").is_ok());
         assert!(open(&run("/nonexistent/browser"), "https://x.y").is_err());
     }
 

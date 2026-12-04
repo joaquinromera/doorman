@@ -12,11 +12,13 @@ use std::{
 
 #[cfg_attr(target_os = "linux", path = "chromium/linux.rs")]
 #[cfg_attr(target_os = "macos", path = "chromium/macos.rs")]
+#[cfg_attr(target_os = "windows", path = "chromium/windows.rs")]
 mod platform;
 
 struct Browser {
     name: &'static str,
-    /// The .app bundle on macOS, the executable on Linux.
+    /// The .app bundle on macOS, the executable on Linux and Windows,
+    /// relative to an applications folder.
     app: &'static str,
     /// Folder holding `Local State`, under the platform's folder for app data.
     data_dir: &'static str,
