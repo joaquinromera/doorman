@@ -132,7 +132,9 @@ scripts/bundle-macos.sh && scripts/bench-launch.py
 budget. `scripts/bench-launch.py` opens links the way a click does and
 prints each startup step, then median, p90 and worst click to panel; it
 fails when the median passes `--budget-ms`, 300 by default. Each run pops
-the panel up and takes keyboard focus for a moment.
+the panel up and takes keyboard focus for a moment. With `--resident` it
+measures one instance that stays running instead; see Speed in
+[ROADMAP.md](ROADMAP.md).
 
 CI also times picking Chrome until it asks for the page, headless, and fails
 past 3 s: `cargo test --release --test open_latency -- --ignored`. Safari,

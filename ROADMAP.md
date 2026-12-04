@@ -79,4 +79,29 @@ rows (~13 ms), fitting the panel's size (~13 ms) and putting it on screen
 (~24 ms).
 
 Staying resident, hidden between links, would drop it to roughly 20-40
-ms, at the cost of a process always running. Measuring that is pending.
+ms, at the cost of a process always running. That is an estimate. There is
+a prototype to check it: with `DOORMAN_RESIDENT` set, Doorman hides
+instead of quitting. Opening links normally never sets it. To measure, quit
+any running Doorman and compare:
+
+```sh
+scripts/bundle-macos.sh
+scripts/bench-launch.py
+scripts/bench-launch.py --resident
+```
+
+The resident run also prints the memory held. Numbers are pending.
+
+Known leak in the prototype: Doorman keeps every picker it has shown, and
+each panel's shortcut handler retains its picker back, so memory grows with
+every link until the process ends.
+
+Before it could be a real option:
+
+- Search for browsers and profiles before the link arrives. Later links
+  search when they arrive, and an instance started without a link serves
+  the list found at launch to the first one, however old.
+- Reuse the panel instead of building one per link.
+- Fix the leak.
+- Launch at login.
+- A way to quit.

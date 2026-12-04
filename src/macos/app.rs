@@ -1,5 +1,6 @@
 //! The macOS app: takes the links Launch Services hands to the default
-//! browser, shows a picker for each in turn, and quits when none are left.
+//! browser, shows a picker for each in turn, and quits when none are left,
+//! unless DOORMAN_RESIDENT is set, to measure staying running.
 
 use super::picker::Picker;
 use doorman::{choice::Choice, launch, timing};
@@ -88,7 +89,7 @@ impl Delegate {
 
     fn show_next_picker(&self) {
         let Some(url) = self.ivars().waiting.borrow_mut().pop_front() else {
-            return NSApplication::sharedApplication(self.mtm()).terminate(None);
+            return self.go_idle();
         };
         self.ivars().picking.set(true);
         let delegate = self.retain();
@@ -100,13 +101,27 @@ impl Delegate {
         self.ivars().pickers.borrow_mut().push(picker);
     }
 
+    /// No links left: quit, or when resident hide, which hands focus back
+    /// to the previous app.
+    fn go_idle(&self) {
+        let app = NSApplication::sharedApplication(self.mtm());
+        // shortcut: a prototype for measuring, with no way to quit but killing
+        // it; see Speed in ROADMAP.md before offering it to users.
+        if std::env::var_os("DOORMAN_RESIDENT").is_some() {
+            app.hide(None);
+        } else {
+            app.terminate(None);
+        }
+    }
+
     fn picker_finished(&self) {
         self.ivars().picking.set(false);
         self.show_next_picker();
     }
 }
 
-/// Run the app; Launch Services starts it for each link and it quits after.
+/// Run the app; Launch Services starts it for each link and it quits after,
+/// since it never sets DOORMAN_RESIDENT.
 /// `early_choices` is the browser search already under way.
 pub fn run(early_choices: JoinHandle<Vec<Choice>>) {
     let mtm = MainThreadMarker::new().expect("Doorman must start on the main thread");
