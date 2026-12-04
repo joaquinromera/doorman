@@ -135,7 +135,8 @@ fails when the median passes `--budget-ms`, 300 by default. Each run pops
 the panel up and takes keyboard focus for a moment.
 
 To release, rename Unreleased in [CHANGELOG.md](CHANGELOG.md) to the new
-version and date, set that version in `Cargo.toml`, and push a `v` tag such
+version and date, set that version in `Cargo.toml` and
+`macos/Info.plist`, and push a `v` tag such
 as `v0.2.0`. The release takes its notes from that section.
 
 On Linux the window tests need a display: `scripts/headless.sh cargo test`
