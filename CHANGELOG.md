@@ -4,7 +4,7 @@
 
 ### Added
 
-- Reorder browsers and profiles by editing `order.txt`.
+- Drag rows by their handle to reorder browsers and profiles.
 
 ### Changed
 
