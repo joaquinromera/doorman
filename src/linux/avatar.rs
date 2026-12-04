@@ -88,6 +88,39 @@ fn fill_circle(canvas: &cairo::Context, argb: u32) {
 mod tests {
     use super::*;
 
+    use crate::linux::testing::{choice, png};
+
+    #[gtk::test]
+    fn stands_a_browser_alone_or_behind_the_profile_picture() {
+        assert!(choice_icon(&choice("Work", None)).is::<gtk::Image>());
+        let initial = choice("Work", Some(Picture::Initial(None)));
+        assert!(choice_icon(&initial).is::<gtk::Overlay>());
+    }
+
+    #[gtk::test]
+    fn draws_a_photo_and_falls_back_to_the_initial_without_one() {
+        let path = png("avatar-photo");
+        let photo = Picture::Photo(path.to_string_lossy().into());
+        assert!(profile_picture(&photo, "Work").is::<gtk::Image>());
+        std::fs::remove_file(path).unwrap();
+        assert!(profile_picture(&photo, "Work").is::<gtk::Overlay>());
+        let symbol = Picture::Symbol("person.fill".into());
+        assert!(profile_picture(&symbol, "Work").is::<gtk::Overlay>());
+    }
+
+    #[test]
+    fn fills_the_circle_with_the_color() {
+        let mut surface = cairo::ImageSurface::create(cairo::Format::ARgb32, SIZE, SIZE).unwrap();
+        fill_circle(&cairo::Context::new(&surface).unwrap(), 0xFF11_2233);
+        let stride = surface.stride() as usize;
+        let data = surface.data().unwrap();
+        let pixel = |x: usize, y: usize| {
+            let at = y * stride + x * 4;
+            u32::from_ne_bytes(data[at..at + 4].try_into().unwrap())
+        };
+        assert_eq!((pixel(18, 18), pixel(0, 0)), (0xFF11_2233, 0));
+    }
+
     #[test]
     fn names_the_icon_after_the_executable_without_its_channel() {
         assert_eq!(icon_name("/usr/bin/google-chrome-stable"), "google-chrome");

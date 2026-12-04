@@ -82,6 +82,25 @@ fn load_style() {
 mod tests {
     use super::*;
 
+    use crate::linux::testing;
+
+    #[gtk::test]
+    fn shows_one_picker_at_a_time_for_the_browsable_links() {
+        let (app, links) = (testing::application(), Rc::new(Links::default()));
+        let urls = ["https://a.example", "javascript://x", "https://b.example"];
+        pick_for(&app, &links, urls.into_iter().map(String::from));
+        assert_eq!((app.windows().len(), links.waiting.borrow().len()), (1, 1));
+        app.windows()[0].close();
+        assert_eq!((app.windows().len(), links.waiting.borrow().len()), (1, 0));
+        app.windows()[0].close();
+        assert!(app.windows().is_empty() && !links.picking.get());
+    }
+
+    #[gtk::test]
+    fn loads_the_style_for_the_display() {
+        load_style();
+    }
+
     #[test]
     fn turns_file_paths_into_urls_and_leaves_the_rest() {
         let url = |arg: &str| url_of(arg.into(), Path::new("/etc")).unwrap();
