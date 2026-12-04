@@ -47,25 +47,16 @@ anyway when a rule picked wrong.
 
 ## Fewer permissions
 
-Seven steps, five of them in Privacy & Security, is too much to ask of most
-people. What each permission buys and whether it can go:
+Still a lot to ask of most people. What is left to try:
 
-| Permission | Buys | Can it go? |
-|---|---|---|
-| Default browser | the whole point | no |
-| Other apps' data | Chrome profile names and pictures | hard: macOS 27 guards Chrome's folder |
-| Accessibility | listing Safari profiles, clicking the menu | hard: Safari offers no other way to list them |
-| Automation of System Events | clicking Safari's menu | yes: Accessibility can click the menu item itself, faster too |
-| Automation of Safari | putting the link in the new window | maybe: hand Safari the link once the new profile window is in front, if Safari then opens it in that profile; needs a test |
-| Full Disk Access | Safari profile symbols | already optional, so the docs could say so up front |
-
-Also planned:
-
-- Every permission tied to the feature it enables. With none granted,
-  Doorman still offers each browser, without profiles. A row in the
-  panel should say what is missing and open the right Settings page,
-  instead of profiles silently missing.
-- A Developer ID signature and notarization, which needs a paid Apple
+- **Automation of Safari**, which puts the link in the new window: maybe
+  it can go by handing Safari the link once the new profile window is in
+  front, if Safari then opens it in that profile. Needs a test.
+- **Other apps' data**, for Chrome profile names and pictures: hard to
+  drop, since macOS 27 guards Chrome's folder. Without it, a row in the
+  panel should say so and open the right Settings page, as Safari's does
+  for Accessibility.
+- A **Developer ID signature and notarization**, which needs a paid Apple
   Developer account (99 USD a year). Then System Settings lists the app as
   a default browser, and permission prompts name a known developer.
 

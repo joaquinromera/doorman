@@ -21,7 +21,8 @@ in [ROADMAP.md](ROADMAP.md).
   then a Private row. Safari has no way to launch either, so Doorman clicks
   its File menu for you. Doorman reads that menu while Safari is open and
   remembers it for when Safari is closed; until then there is only a plain
-  Safari row. A private window is recognised by its English title, so with
+  Safari row. Without Accessibility there is that row and one to allow it.
+  A private window is recognised by its English title, so with
   Safari in another language it opens without the link. With Full Disk
   Access each profile row shows the profile's symbol.
 
@@ -32,8 +33,11 @@ Flatpak ones are not found.
 
 ## Install on macOS
 
-Each step below is one we hit setting it up; skipping one fails silently,
-so the symptom of each is listed.
+Steps 1 to 3 are required, and are enough to offer every browser. Each
+later step enables one feature and can be skipped: 4 and 5 together
+Safari profiles and private windows, 6 Chrome-family profiles, and 7,
+optional, Safari's profile symbols. Each step is one we hit setting it up,
+so the symptom of skipping it is listed.
 
 1. **Signing certificate**, once per Mac. Asks for your password.
 
