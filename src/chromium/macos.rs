@@ -31,12 +31,20 @@ pub const BROWSERS: &[Browser] = &[
     },
 ];
 
+/// Starts the browser at $0 with the other arguments and brings it forward.
+// -n hands the arguments to a browser already running. The window alone stays
+// behind while a terminal holds secure keyboard entry, but `open -a` is still
+// let through. Before a cold start it would launch the browser bare.
+const OPEN_IN_FRONT: &str = r#"
+pgrep -qf "^$0/Contents/MacOS/" && /usr/bin/open -a "$0"
+/usr/bin/open -na "$0" --args "$@" && /usr/bin/open -a "$0"
+"#;
+
 /// How to start the browser at `app` with `flags` saying which window.
 pub fn target(app: &str, flags: &[&str]) -> Target {
-    // -n hands the arguments to Chrome even when it is already running.
-    let args = [&["-na", app, "--args"], flags].concat();
+    let args = [&["-c", OPEN_IN_FRONT, app], flags].concat();
     Target::Run {
-        program: "/usr/bin/open".into(),
+        program: "/bin/sh".into(),
         args: args.into_iter().map(String::from).collect(),
     }
 }
@@ -46,13 +54,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn opens_the_profile_through_launch_services() {
+    fn passes_the_browser_and_flags_as_arguments_of_the_script() {
         let app = "/Applications/Google Chrome.app";
-        let args = ["-na", app, "--args", "--profile-directory=Profile 1"];
+        let args = ["-c", OPEN_IN_FRONT, app, "--profile-directory=Profile 1"];
         let expected = Target::Run {
-            program: "/usr/bin/open".into(),
+            program: "/bin/sh".into(),
             args: args.map(String::from).to_vec(),
         };
         assert_eq!(target(app, &["--profile-directory=Profile 1"]), expected);
+    }
+
+    #[test]
+    fn is_a_script_the_shell_can_read() {
+        let check = std::process::Command::new("/bin/sh")
+            .args(["-n", "-c", OPEN_IN_FRONT])
+            .status();
+        assert!(check.unwrap().success());
     }
 }
