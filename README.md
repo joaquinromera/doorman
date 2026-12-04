@@ -6,6 +6,7 @@ which browser, and which profile, Safari profiles included.
 A Spotlight-like panel pops up. Type to filter, move with the arrow keys,
 open with Return or a click. ⌘1 to ⌘9 (Ctrl on Linux) open a row by its
 position. Escape opens nothing, and so does a click elsewhere on macOS.
+Drag a row by its handle to reorder; the order is remembered.
 
 macOS 26 or later, or Linux with GTK 4.12 or later; Windows and more are
 in [ROADMAP.md](ROADMAP.md).
@@ -29,33 +30,6 @@ The browser's own icon sits smaller on the corner of a profile's picture.
 
 On Linux, browsers installed as distro packages in `/usr/bin`; Snap and
 Flatpak ones are not found.
-
-## Order of the rows
-
-Rows follow a text file you edit by hand:
-
-- macOS: `~/Library/Application Support/Doorman/order.txt`
-- Linux: `~/.config/doorman/order.txt`, or under `$XDG_CONFIG_HOME`
-
-Doorman writes it with the order found when it is missing, and never changes
-it after that; delete it to start over. Each line is `Browser / Profile`, or
-just `Browser`, as the panel names them:
-
-```
-Safari / Work
-Chrome / Personal
-Chrome / Work
-```
-
-Browsers come in the order the file first names them, and their rows in the
-order of their own lines. Rows not listed, such as new profiles, follow the
-listed rows of their browser; browsers not listed come last. A renamed
-profile drops to the end of its browser until you rename its line. Lines
-that match nothing are ignored.
-
-Private and Guest rows are left out of the file Doorman writes, so they stay
-after the profiles; add a line such as `Chrome / Private` to move one. The
-file must be plain UTF-8 text, or it is ignored.
 
 ## Install on macOS
 
@@ -172,9 +146,9 @@ be tested; the macOS panel and Safari's menu are not measured.
 
 ## Privacy
 
-Links never leave your computer. The files Doorman keeps of its own are
-[the order of the rows](#order-of-the-rows) and, on macOS, the names in
-Safari's profile menu, in `~/Library/Application Support/Doorman/`. Doorman
+Links never leave your computer. Doorman keeps the order you drag the rows
+into and, on macOS, the names in Safari's profile menu, in
+`~/Library/Application Support/Doorman/` or `~/.config/doorman/`. Doorman
 reads each browser's profile list and pictures, and from Safari's tabs
 database only the profile rows, then hands the link to the browser you pick,
 nothing else.
