@@ -134,6 +134,11 @@ prints each startup step, then median, p90 and worst click to panel; it
 fails when the median passes `--budget-ms`, 300 by default. Each run pops
 the panel up and takes keyboard focus for a moment.
 
+CI also times picking Chrome until it asks for the page, headless, and fails
+past 3 s: `cargo test --release --test open_latency -- --ignored`. Safari,
+and whether a window comes forward, have to be checked by hand, with your
+terminal's secure keyboard entry on.
+
 To release, rename Unreleased in [CHANGELOG.md](CHANGELOG.md) to the new
 version and date, set that version in `Cargo.toml` and
 `macos/Info.plist`, and push a `v` tag such

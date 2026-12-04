@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+
+- Browsers opened behind a terminal using secure keyboard entry, or 2 s late.
+- A Safari row could open a blank window beside the link's.
+
 ## 0.2.0 - 2026-12-03
 
 ### Added

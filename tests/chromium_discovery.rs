@@ -87,24 +87,26 @@ fn offers_each_profile_of_an_installed_browser_then_its_private_and_guest_window
     assert_eq!(titles, expected);
     let app = app.to_string_lossy();
     let work = "--profile-directory=Profile 3";
-    assert_eq!(choices[1].target, open_with(&app, &[work]));
-    assert_eq!(choices[2].target, open_with(&app, &[work, "--incognito"]));
-    assert_eq!(choices[3].target, open_with(&app, &["--guest"]));
+    assert_opens(&choices[1].target, &app, &[work]);
+    assert_opens(&choices[2].target, &app, &[work, "--incognito"]);
+    assert_opens(&choices[3].target, &app, &["--guest"]);
 }
 
-#[cfg(target_os = "macos")]
-fn open_with(app: &str, flags: &[&str]) -> Target {
-    let args = [&["-na", app, "--args"], flags].concat();
-    let args = args.into_iter().map(String::from).collect();
-    let program = "/usr/bin/open".into();
-    Target::Run { program, args }
-}
-
-#[cfg(target_os = "linux")]
-fn open_with(app: &str, flags: &[&str]) -> Target {
-    let args = flags.iter().map(|&f| f.into()).collect();
-    let program = app.into();
-    Target::Run { program, args }
+/// macOS runs a script given the browser then the flags, Linux the browser.
+// Linux has no other kind of target than Run.
+#[allow(irrefutable_let_patterns)]
+fn assert_opens(target: &Target, app: &str, flags: &[&str]) {
+    let Target::Run { program, args } = target else {
+        panic!("not a program: {target:?}");
+    };
+    let (run, before) = if cfg!(target_os = "macos") {
+        assert_eq!(program, "/bin/sh");
+        (&args[2], 3)
+    } else {
+        (program, 0)
+    };
+    assert_eq!(run, app);
+    assert_eq!(args[before..], *flags);
 }
 
 #[test]
