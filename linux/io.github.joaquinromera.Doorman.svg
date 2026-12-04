@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A door standing open. Original artwork, under the project's license. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect x="8" y="8" width="112" height="112" rx="24" fill="#2f5d8c"/>
+  <path d="M36 24h56v84H36z" fill="#f7d58b"/>
+  <path d="M36 24l36 12v84l-36-12z" fill="#fff"/>
+  <circle cx="63" cy="76" r="5" fill="#2f5d8c"/>
+</svg>
