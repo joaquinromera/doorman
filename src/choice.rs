@@ -5,7 +5,8 @@
 pub struct Choice {
     pub browser: String,
     pub profile: Option<String>,
-    /// The browser's .app bundle, where its icon comes from.
+    /// The browser's .app bundle on macOS, where its icon comes from; its
+    /// executable on Linux.
     pub app: String,
     /// Shown in front of the browser icon when the profile has one.
     pub picture: Option<Picture>,
@@ -27,9 +28,10 @@ pub enum Picture {
 /// How a choice opens a link.
 #[derive(Debug, PartialEq)]
 pub enum Target {
-    /// Run `open` with these arguments followed by the URL.
-    Open(Vec<String>),
+    /// Run `program` with `args` followed by the URL.
+    Run { program: String, args: Vec<String> },
     /// Click this entry (1-based) of Safari's File > New Window submenu.
+    #[cfg(target_os = "macos")]
     SafariProfile(usize),
 }
 
@@ -64,7 +66,10 @@ mod tests {
             profile,
             app,
             picture: None,
-            target: Target::Open(vec![]),
+            target: Target::Run {
+                program: "browser".into(),
+                args: vec![],
+            },
         }
     }
 

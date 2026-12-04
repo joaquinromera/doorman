@@ -4,24 +4,29 @@ Set it as your default browser and every link you click asks where to open:
 which browser, and which profile, Safari profiles included.
 
 A Spotlight-like panel pops up. Type to filter, move with the arrow keys,
-open with Return or a click. Escape or a click elsewhere opens nothing.
+open with Return or a click. ⌘1 to ⌘9 (Ctrl on Linux) open a row by its
+position. Escape opens nothing, and so does a click elsewhere on macOS.
 
-macOS 26 or later for now; Windows, Linux and more are in
-[ROADMAP.md](ROADMAP.md).
+macOS 26 or later, or Linux with GTK 4.12 or later; Windows and more are
+in [ROADMAP.md](ROADMAP.md).
 
 ## What it finds
 
 - Chrome, Brave, Edge, Vivaldi and Chromium, one row per profile, with the
   picture Chrome shows for it: the account photo, the built-in avatar
-  picked, or the initial on the profile's color.
-- Safari, one row per profile while Safari is running, plain Safari
+  picked, or the initial on the profile's color. Each also gets a Guest
+  row, which opens a window that keeps nothing once closed.
+- On macOS, Safari, one row per profile while Safari is running, plain Safari
   otherwise. Safari has no way to launch a profile, so Doorman clicks
   File > New Window > New *Profile* Window for you. With Full Disk Access
   each row shows the profile's symbol.
 
 The browser's own icon sits smaller on the corner of a profile's picture.
 
-## Install
+On Linux, browsers installed as distro packages in `/usr/bin`; Snap and
+Flatpak ones are not found.
+
+## Install on macOS
 
 Each step below is one we hit setting it up; skipping one fails silently,
 so the symptom of each is listed.
@@ -87,10 +92,34 @@ so the symptom of each is listed.
 If a permission seems on but does nothing, the entry belongs to an older
 signature: remove Doorman from that list with -, and add it again.
 
+## Install on Linux
+
+Tried on Ubuntu 26.04 with i3 on X11. Other desktops and Wayland should
+work but are untested.
+
+1. **Build dependencies**: Rust 1.92 or later and GTK's headers. On Ubuntu
+   or Debian, `sudo apt install cargo libgtk-4-dev`.
+
+2. **Build and install** into `~/.local/bin`, registered as a browser:
+
+   ```sh
+   scripts/install-linux.sh
+   ```
+
+3. **Default browser.**
+
+   ```sh
+   xdg-settings set default-web-browser io.github.joaquinromera.Doorman.desktop
+   ```
+
+   To go back, run the same with your browser's entry, such as
+   `google-chrome.desktop`.
+
 ## Development
 
 ```sh
 cargo test                       # unit, integration and latency tests
+# the rest is macOS only
 scripts/bundle-macos.sh && scripts/bench-launch.py
 ```
 
@@ -100,18 +129,22 @@ prints each startup step, then median, p90 and worst click to panel; it
 fails when the median passes `--budget-ms`, 300 by default. Each run pops
 the panel up and takes keyboard focus for a moment.
 
+To release, rename Unreleased in [CHANGELOG.md](CHANGELOG.md) to the new
+version and date, set that version in `Cargo.toml`, and push a `v` tag such
+as `v0.2.0`. The release takes its notes from that section.
+
 ## Privacy
 
-Links never leave your Mac. Doorman reads each browser's profile list
+Links never leave your computer. Doorman reads each browser's profile list
 and pictures, and from Safari's tabs database only the profile rows, then
 hands the link to the browser you pick, nothing else.
 
-The panel asks macOS to keep it out of screen capture. Sharing the whole
-screen in Google Meet on Safari leaves it out. Developers report that apps
+On macOS the panel asks the system to keep it out of screen capture.
+Sharing the whole screen in Google Meet on Safari leaves it out. Developers report that apps
 calling ScreenCaptureKit themselves can still capture such windows since
 macOS 15, so check before relying on it in Zoom, Teams, Slack, Chrome or a
 screen recorder. Sharing a single window or app never shows it, since the
-panel is another app's window.
+panel is another app's window. On Linux nothing hides it from capture.
 
 ## License
 

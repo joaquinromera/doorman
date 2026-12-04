@@ -1,11 +1,19 @@
-//! Chrome-family discovery against real folders: a fake Applications folder
-//! and a fake Application Support, laid out the way the browsers lay them out.
+//! Chrome-family discovery against real folders: a fake folder of installed
+//! browsers and a fake app data folder, laid out the way each platform does.
 
 use doorman::{
     choice::{Choice, Picture, Target},
     chromium,
 };
 use std::{fs, path::PathBuf};
+
+#[cfg(target_os = "macos")]
+const CHROME: [&str; 2] = [
+    "Applications/Google Chrome.app",
+    "Application Support/Google/Chrome",
+];
+#[cfg(target_os = "linux")]
+const CHROME: [&str; 2] = ["bin/google-chrome-stable", "config/google-chrome"];
 
 /// A scratch folder for one test, emptied when the test ends.
 struct Scratch(PathBuf);
@@ -19,22 +27,20 @@ impl Scratch {
     }
 
     fn install_chrome(&self) -> PathBuf {
-        let app = self.0.join("Applications/Google Chrome.app");
-        fs::create_dir_all(&app).unwrap();
+        let app = self.0.join(CHROME[0]);
+        fs::create_dir_all(app.parent().unwrap()).unwrap();
+        fs::write(&app, b"").unwrap();
         app
     }
 
     fn write_local_state(&self, json: &str) {
-        let dir = self.0.join("Application Support/Google/Chrome");
+        let dir = self.data_dir();
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("Local State"), json).unwrap();
     }
 
     fn add_photo(&self, profile_dir: &str) -> PathBuf {
-        let photo = self
-            .0
-            .join("Application Support/Google/Chrome")
-            .join(profile_dir);
+        let photo = self.data_dir().join(profile_dir);
         fs::create_dir_all(&photo).unwrap();
         let photo = photo.join("Google Profile Picture.png");
         fs::write(&photo, b"png").unwrap();
@@ -42,17 +48,19 @@ impl Scratch {
     }
 
     fn add_avatar(&self, file: &str) -> PathBuf {
-        let avatars = self.0.join("Application Support/Google/Chrome/Avatars");
+        let avatars = self.data_dir().join("Avatars");
         fs::create_dir_all(&avatars).unwrap();
         fs::write(avatars.join(file), b"png").unwrap();
         avatars.join(file)
     }
 
+    fn data_dir(&self) -> PathBuf {
+        self.0.join(CHROME[1])
+    }
+
     fn choices(&self) -> Vec<Choice> {
-        chromium::choices(
-            &self.0.join("Applications"),
-            &self.0.join("Application Support"),
-        )
+        let [app, data] = CHROME.map(|path| self.0.join(path.split('/').next().unwrap()));
+        chromium::choices(&app, &data)
     }
 }
 
@@ -63,7 +71,7 @@ impl Drop for Scratch {
 }
 
 #[test]
-fn offers_each_profile_of_an_installed_browser() {
+fn offers_each_profile_of_an_installed_browser_then_its_guest_mode() {
     let scratch = Scratch::new("profiles");
     let app = scratch.install_chrome();
     scratch.write_local_state(
@@ -74,13 +82,26 @@ fn offers_each_profile_of_an_installed_browser() {
         .iter()
         .map(|c| (c.browser.as_str(), c.title()))
         .collect();
-    assert_eq!(titles, [("Chrome", "Personal"), ("Chrome", "Work")]);
-    let app = app.to_string_lossy().to_string();
-    let expected = ["-na", &app, "--args", "--profile-directory=Profile 3"];
-    assert_eq!(
-        choices[1].target,
-        Target::Open(expected.map(String::from).to_vec())
-    );
+    let expected = ["Personal", "Work", "Guest"].map(|title| ("Chrome", title));
+    assert_eq!(titles, expected);
+    let app = app.to_string_lossy();
+    let work = "--profile-directory=Profile 3";
+    assert_eq!(choices[1].target, open_with(&app, work));
+    assert_eq!(choices[2].target, open_with(&app, "--guest"));
+}
+
+#[cfg(target_os = "macos")]
+fn open_with(app: &str, flag: &str) -> Target {
+    let args = ["-na", app, "--args", flag].map(String::from).to_vec();
+    let program = "/usr/bin/open".into();
+    Target::Run { program, args }
+}
+
+#[cfg(target_os = "linux")]
+fn open_with(app: &str, flag: &str) -> Target {
+    let args = vec![flag.into()];
+    let program = app.into();
+    Target::Run { program, args }
 }
 
 #[test]
@@ -88,8 +109,8 @@ fn offers_the_default_profile_when_the_browser_never_ran() {
     let scratch = Scratch::new("never-ran");
     scratch.install_chrome();
     let choices = scratch.choices();
-    assert_eq!(choices.len(), 1);
-    assert_eq!(choices[0].title(), "Default");
+    let titles: Vec<_> = choices.iter().map(Choice::title).collect();
+    assert_eq!(titles, ["Default", "Guest"]);
 }
 
 #[test]
@@ -114,7 +135,11 @@ fn shows_the_account_photo_when_its_file_is_there_and_the_initial_otherwise() {
     let photo = Picture::Photo(photo.to_string_lossy().into());
     assert_eq!(
         pictures,
-        [Some(photo), Some(Picture::Initial(Some(0xFFFF_FFFF)))]
+        [
+            Some(photo),
+            Some(Picture::Initial(Some(0xFFFF_FFFF))),
+            Some(Picture::Initial(None))
+        ]
     );
 }
 
@@ -130,5 +155,6 @@ fn shows_a_built_in_avatar_once_chrome_has_downloaded_it() {
     let dragon = scratch.add_avatar("avatar_origami_dragon.png");
     let pictures: Vec<_> = scratch.choices().into_iter().map(|c| c.picture).collect();
     let dragon = Picture::Photo(dragon.to_string_lossy().into());
-    assert_eq!(pictures, [Some(dragon), Some(Picture::Initial(None))]);
+    let initial = || Some(Picture::Initial(None));
+    assert_eq!(pictures, [Some(dragon), initial(), initial()]);
 }

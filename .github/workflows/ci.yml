@@ -7,13 +7,19 @@ on:
 
 jobs:
   check:
-    runs-on: macos-26
+    strategy:
+      matrix:
+        os: [macos-26, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      - run: scripts/release-notes.sh 0.1.0
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       # tests/latency.rs is left out: its budgets are for a real Mac with

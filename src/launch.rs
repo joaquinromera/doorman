@@ -1,6 +1,6 @@
 //! Opens a link with the picked choice.
 
-use crate::{choice::Target, safari};
+use crate::choice::Target;
 use std::{io, process::Command, thread};
 
 /// Only web links and local files get through, since the URL ends up as a
@@ -17,20 +17,33 @@ pub fn is_browsable(url: &str) -> bool {
 
 /// Open `url` with `target` without waiting for the browser.
 pub fn open(target: &Target, url: &str) -> io::Result<()> {
-    let mut child = command(target, url).spawn()?;
+    let mut command = command(target, url);
+    #[cfg(target_os = "linux")]
+    detach(&mut command);
+    let mut child = command.spawn()?;
     // Reap it so finished launches don't linger as zombie processes.
     thread::spawn(move || child.wait());
     Ok(())
 }
 
+/// A browser that was not running starts as our child: keep it from writing
+/// to the terminal Doorman was run from, and from getting its signals.
+#[cfg(target_os = "linux")]
+fn detach(command: &mut Command) {
+    use std::{os::unix::process::CommandExt, process::Stdio};
+    command.stdin(Stdio::null()).process_group(0);
+    command.stdout(Stdio::null()).stderr(Stdio::null());
+}
+
 fn command(target: &Target, url: &str) -> Command {
     match target {
-        Target::Open(args) => {
-            let mut open = Command::new("/usr/bin/open");
-            open.args(args).arg(url);
-            open
+        Target::Run { program, args } => {
+            let mut run = Command::new(program);
+            run.args(args).arg(url);
+            run
         }
-        Target::SafariProfile(index) => safari::open_in_profile_command(*index, url),
+        #[cfg(target_os = "macos")]
+        Target::SafariProfile(index) => crate::safari::open_in_profile_command(*index, url),
     }
 }
 
@@ -47,9 +60,22 @@ mod tests {
         assert!(!is_browsable("javascript://alert(1)"));
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
-    fn puts_the_url_after_the_open_arguments() {
-        let target = Target::Open(vec!["-b".into(), "com.apple.Safari".into()]);
+    fn silences_what_it_launches() {
+        let mut noisy = Command::new("/bin/sh");
+        noisy.args(["-c", "echo out; echo err >&2"]);
+        detach(&mut noisy);
+        let output = noisy.output().unwrap();
+        assert!(output.stdout.is_empty() && output.stderr.is_empty());
+    }
+
+    #[test]
+    fn puts_the_url_after_the_arguments() {
+        let target = Target::Run {
+            program: "/usr/bin/open".into(),
+            args: vec!["-b".into(), "com.apple.Safari".into()],
+        };
         let args: Vec<_> = command(&target, "https://x.y")
             .get_args()
             .map(|a| a.to_owned())
