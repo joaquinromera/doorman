@@ -12,3 +12,4 @@
 .initial { font-size: 16px; font-weight: 600; }
 .on-light { color: black; }
 .on-dark { color: white; }
+.handle { padding: 8px 4px; opacity: 0.45; }
