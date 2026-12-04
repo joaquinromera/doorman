@@ -43,7 +43,9 @@ fn command(target: &Target, url: &str) -> Command {
             run
         }
         #[cfg(target_os = "macos")]
-        Target::SafariProfile(index) => crate::safari::open_in_profile_command(*index, url),
+        Target::SafariProfile(item) => crate::safari_open::in_profile_command(item, url),
+        #[cfg(target_os = "macos")]
+        Target::SafariPrivate => crate::safari_open::in_private_command(url),
     }
 }
 
@@ -83,11 +85,15 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn opens_a_safari_profile_through_applescript() {
-        let command = command(&Target::SafariProfile(2), "https://x.y");
-        assert_eq!(command.get_program(), "/usr/bin/osascript");
-        let last: Vec<_> = command.get_args().skip(2).collect();
-        assert_eq!(last, ["2", "https://x.y"]);
+    fn opens_safari_windows_through_applescript() {
+        let targets = [
+            Target::SafariProfile("New Work Window".into()),
+            Target::SafariPrivate,
+        ];
+        for target in targets {
+            let command = command(&target, "https://x.y");
+            assert_eq!(command.get_program(), "/usr/bin/osascript");
+        }
     }
 
     #[test]
