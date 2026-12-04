@@ -1,8 +1,13 @@
 //! The picker for one link: type to filter, arrows to move, Return or a
 //! click to open, Escape or a click elsewhere to cancel.
 
-use super::{row, rows::Rows, views::PickerViews};
-use doorman::{choice::Choice, launch, timing};
+use super::{
+    drag::{self, Drag},
+    row,
+    rows::Rows,
+    views::PickerViews,
+};
+use doorman::{choice::Choice, launch, order, timing};
 use objc2::{
     DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send,
     rc::Retained,
@@ -11,16 +16,17 @@ use objc2::{
 };
 use objc2_app_kit::{
     NSApplication, NSBox, NSClickGestureRecognizer, NSControl, NSControlTextEditingDelegate,
-    NSTextFieldDelegate, NSTextView, NSWindowDelegate,
+    NSPanGestureRecognizer, NSTextFieldDelegate, NSTextView, NSWindowDelegate,
 };
 use objc2_foundation::{NSNotification, NSObject, NSObjectProtocol};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 pub struct State {
     url: String,
-    choices: Vec<Choice>,
+    choices: RefCell<Vec<Choice>>,
     views: PickerViews,
     rows: Rows,
+    drag: Drag,
     finished: Cell<bool>,
     on_finish: Box<dyn Fn()>,
 }
@@ -58,8 +64,19 @@ define_class!(
     impl Picker {
         #[unsafe(method(rowClicked:))]
         fn row_clicked(&self, click: &NSClickGestureRecognizer) {
-            let choice = click.view().and_then(|row| self.ivars().rows.choice_of(&row));
-            self.finish(choice);
+            let Some(row) = click.view() else { return };
+            // A click on the handle is a drag that went nowhere.
+            if !row::is_on_handle(click.locationInView(Some(&row)).x) {
+                self.finish(self.ivars().rows.choice_of(&row));
+            }
+        }
+
+        #[unsafe(method(rowsDragged:))]
+        fn rows_dragged(&self, pan: &NSPanGestureRecognizer) {
+            let state = self.ivars();
+            let move_row = |from, to| self.move_row(from, to);
+            let drop = || doorman::save_order(&state.choices.borrow());
+            state.drag.follow(pan, &state.rows, move_row, drop);
         }
     }
 );
@@ -77,11 +94,13 @@ impl Picker {
         timing::mark("views built");
         let rows = Rows::new(views.rows.clone());
         let (url, finished) = (url.into(), Cell::new(false));
+        let choices = RefCell::new(choices);
         let state = State {
             url,
             choices,
             views,
             rows,
+            drag: Drag::default(),
             finished,
             on_finish,
         };
@@ -107,6 +126,16 @@ impl Picker {
         let picker = self.retain();
         let open_row = move |number: usize| picker.open_row(number - 1);
         views.panel.on_shortcut(Box::new(open_row));
+        // On the stack, which stays while rows are rebuilt under the pointer.
+        unsafe { drag::listen(&views.rows, self, sel!(rowsDragged:), self.mtm()) };
+    }
+
+    /// Put the choice at `from` where `to` is, and show it highlighted.
+    fn move_row(&self, from: usize, to: usize) {
+        order::move_choice(&mut self.ivars().choices.borrow_mut(), from, to);
+        self.show_matching_rows();
+        self.ivars().rows.highlight_choice(to);
+        self.ivars().views.rows.layoutSubtreeIfNeeded();
     }
 
     /// Open the row at `position`, if the filter left that many.
@@ -143,7 +172,7 @@ impl Picker {
 
     fn show_matching_rows(&self) {
         let query = self.ivars().views.search.stringValue().to_string();
-        let choices = &self.ivars().choices;
+        let choices = self.ivars().choices.borrow();
         let matching = (0..choices.len()).filter(|&i| choices[i].matches(&query));
         let rows = matching
             .enumerate()
@@ -172,12 +201,17 @@ impl Picker {
         if self.ivars().finished.replace(true) {
             return;
         }
-        if let Some(choice) = choice.map(|i| &self.ivars().choices[i])
-            && let Err(error) = launch::open(&choice.target, &self.ivars().url)
-        {
-            eprintln!("doorman: could not open {}: {error}", choice.title());
+        if let Some(i) = choice {
+            self.launch(i);
         }
         self.ivars().views.panel.orderOut(None);
         (self.ivars().on_finish)();
+    }
+
+    fn launch(&self, choice: usize) {
+        let choice = &self.ivars().choices.borrow()[choice];
+        if let Err(error) = launch::open(&choice.target, &self.ivars().url) {
+            eprintln!("doorman: could not open {}: {error}", choice.title());
+        }
     }
 }

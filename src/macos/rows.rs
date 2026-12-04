@@ -62,6 +62,25 @@ impl Rows {
         found.map(|(_, choice)| *choice)
     }
 
+    /// The choice of the row at height `y` in the stack.
+    pub fn choice_under(&self, y: f64) -> Option<usize> {
+        let shown = self.shown.borrow();
+        let covers = |row: &NSBox| {
+            let frame = row.frame();
+            (frame.origin.y..frame.origin.y + frame.size.height).contains(&y)
+        };
+        let found = shown.iter().find(|(row, _)| covers(row));
+        found.map(|(_, choice)| *choice)
+    }
+
+    /// Highlight the row opening `choice`, if it is shown.
+    pub fn highlight_choice(&self, choice: usize) {
+        let found = self.shown.borrow().iter().position(|row| row.1 == choice);
+        if let Some(position) = found {
+            self.highlight(position);
+        }
+    }
+
     fn highlight(&self, position: usize) {
         let shown = self.shown.borrow();
         let position = position.min(shown.len().saturating_sub(1));
