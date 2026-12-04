@@ -30,6 +30,43 @@ The browser's own icon sits smaller on the corner of a profile's picture.
 On Linux, browsers installed as distro packages in `/usr/bin`; Snap and
 Flatpak ones are not found.
 
+## Rules
+
+On macOS, a rule opens matching links without showing the panel. Write them
+in `~/Library/Application Support/Doorman/rules.json`:
+
+```json
+[
+  { "app": "Slack", "browser": "Brave", "profile": "Work" },
+  { "days": ["Mon", "Tue", "Wed", "Thu", "Fri"], "hours": "09:00-18:00",
+    "browser": "Chrome", "profile": "Work" }
+]
+```
+
+| Key | Meaning |
+|---|---|
+| `browser` | Required. The browser as the panel names it, such as `Chrome`. |
+| `profile` | The profile as the panel names it. Leave it out for a row without one, such as plain `Safari`. |
+| `app` | The app the link came from: its name or bundle id, in any case. |
+| `days` | Any of `Mon`, `Tue`, `Wed`, `Thu`, `Fri`, `Sat`, `Sun`. |
+| `hours` | `HH:MM-HH:MM` in local time, the start included and the end not. A later start, as in `22:00-06:00`, runs past midnight; `days` still means the day it is at the click. |
+
+The first rule whose conditions all hold wins; a rule without conditions
+always matches. `browser` and `profile` have to be written exactly as in the
+panel. An app's bundle id comes from `osascript -e 'id of app "Slack"'`. A
+rule with `app` never matches when macOS does not say who sent the link.
+
+The panel shows as usual when no rule matches, when the matching rule's row
+is gone (later rules are not tried), or when its browser cannot be started.
+To get the panel although a rule matches, hold Option until it appears.
+
+Anything wrong in the file, such as an unknown key, turns every rule off.
+To see why, run the app from a terminal; a matching rule opens the link:
+
+```sh
+~/Applications/Doorman.app/Contents/MacOS/doorman https://example.com
+```
+
 ## Install on macOS
 
 Each step below is one we hit setting it up; skipping one fails silently,
@@ -132,7 +169,8 @@ scripts/bundle-macos.sh && scripts/bench-launch.py
 budget. `scripts/bench-launch.py` opens links the way a click does and
 prints each startup step, then median, p90 and worst click to panel; it
 fails when the median passes `--budget-ms`, 300 by default. Each run pops
-the panel up and takes keyboard focus for a moment.
+the panel up and takes keyboard focus for a moment. Move any `rules.json`
+away first: a matching rule skips the panel, and the bench waits for it.
 
 To release, rename Unreleased in [CHANGELOG.md](CHANGELOG.md) to the new
 version and date, set that version in `Cargo.toml` and
@@ -147,7 +185,9 @@ be tested; the macOS panel and Safari's menu are not measured.
 
 Links never leave your computer. Doorman keeps one file of its own on
 macOS, the names in Safari's profile menu, in `~/Library/Application
-Support/Doorman/`. Doorman reads each browser's profile list and pictures,
+Support/Doorman/`. It reads the rules you may write there, and never changes
+them. For each link it asks macOS which app sent it, to match the rules, and
+does not store the answer. Doorman reads each browser's profile list and pictures,
 and from Safari's tabs database only the profile rows, then hands the link
 to the browser you pick, nothing else.
 
