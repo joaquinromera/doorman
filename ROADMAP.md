@@ -3,11 +3,18 @@
 What Doorman could do next, and the open questions behind it. Nothing
 here is promised or scheduled.
 
-## Windows and Linux
+## Windows
 
-Doorman runs on macOS 26 or later only. Discovery of browsers and
-profiles is plain Rust; the panel, launching and the default-browser
-setup are macOS code under `src/macos/`, and each platform needs its own.
+Discovery of browsers and profiles is plain Rust; the panel, launching and
+the default-browser setup are per platform, under `src/macos/` and
+`src/linux/` so far. Windows needs its own.
+
+## Linux
+
+- Try GNOME, KDE, Sway and Hyprland: where the picker appears, whether it
+  floats, and whether it gets the keyboard when another app opens a link.
+- Browsers installed as Snap or Flatpak.
+- An icon of its own, and release builds.
 
 ## Order of browsers and profiles
 
