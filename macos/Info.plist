@@ -19,7 +19,7 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Doorman drives Safari's New Window menu to open links in a Safari profile.</string>
+	<string>Doorman puts your link into the new Safari window of the profile you pick.</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

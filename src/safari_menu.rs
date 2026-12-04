@@ -1,34 +1,61 @@
-//! Safari's File > New Window submenu, read in-process through the
-//! Accessibility API: a few milliseconds, where asking System Events through
-//! osascript took about 200.
+//! Finds things in Safari through the Accessibility API, in-process: a few
+//! milliseconds, where asking System Events through osascript took about 200.
 
+use crate::accessibility::{children, element, elements, first_child, number, text};
 use objc2_app_kit::NSRunningApplication;
-use objc2_application_services::{AXError, AXUIElement};
-use objc2_core_foundation::{CFArray, CFRetained, CFString, CFType};
+use objc2_application_services::AXUIElement;
+use objc2_core_foundation::CFRetained;
 use objc2_foundation::NSString;
-use std::ptr::{self, NonNull};
 
 /// A busy Safari must not hold up the picker.
 const MESSAGING_TIMEOUT_SECONDS: f32 = 0.3;
 /// Menus by position, not title, so other languages work: 2 is File.
 const FILE_MENU_POSITION: usize = 2;
 
-/// The submenu's item titles, such as "New Work Window", none without
+/// The profile submenu's item titles, such as "New Work Window", none without
 /// profiles. None when the menu cannot be read: Safari is not running, or
 /// Doorman lacks Accessibility.
 pub fn profile_items() -> Option<Vec<String>> {
-    let new_window = new_window_item()?;
-    let items = first_child(&new_window).map_or(vec![], |submenu| children(&submenu));
-    let titles = items.into_iter().filter_map(|item| title(&item));
-    Some(titles.collect())
+    let items = new_window_entries()?.into_iter();
+    Some(items.filter_map(|item| text(&item, "AXTitle")).collect())
 }
 
-fn new_window_item() -> Option<CFRetained<AXUIElement>> {
-    let safari = safari()?;
-    let menu_bar = element_attribute(&safari, "AXMenuBar")?;
+/// The entry of File > New Window's submenu titled `title`.
+pub fn profile_item(title: &str) -> Option<CFRetained<AXUIElement>> {
+    let mut items = new_window_entries()?.into_iter();
+    items.find(|item| text(item, "AXTitle").as_deref() == Some(title))
+}
+
+/// The File menu entry for a private window, found by its shortcut,
+/// Shift-Command-N, so other languages work.
+pub fn private_window_item() -> Option<CFRetained<AXUIElement>> {
+    let mut items = children(&*file_menu()?).into_iter();
+    items.find(|item| {
+        let key = text(item, "AXMenuItemCmdChar");
+        is_private_shortcut(key.as_deref(), number(item, "AXMenuItemCmdModifiers"))
+    })
+}
+
+/// Safari lists its windows front to back.
+pub fn front_window_title() -> Option<String> {
+    let front = elements(&*safari()?, "AXWindows").into_iter().next()?;
+    text(&front, "AXTitle")
+}
+
+/// Modifiers 1 is Shift, with Command implied.
+fn is_private_shortcut(key: Option<&str>, modifiers: Option<i64>) -> bool {
+    key == Some("N") && modifiers == Some(1)
+}
+
+fn new_window_entries() -> Option<Vec<CFRetained<AXUIElement>>> {
+    let new_window = first_child(&*file_menu()?)?;
+    Some(first_child(&new_window).map_or(vec![], |submenu| children(&submenu)))
+}
+
+fn file_menu() -> Option<CFRetained<AXUIElement>> {
+    let menu_bar = element(&*safari()?, "AXMenuBar")?;
     let file = children(&menu_bar).into_iter().nth(FILE_MENU_POSITION)?;
-    let file_menu = first_child(&file)?;
-    first_child(&file_menu)
+    first_child(&file)
 }
 
 fn safari() -> Option<CFRetained<AXUIElement>> {
@@ -40,34 +67,15 @@ fn safari() -> Option<CFRetained<AXUIElement>> {
     Some(safari)
 }
 
-fn first_child(element: &AXUIElement) -> Option<CFRetained<AXUIElement>> {
-    children(element).into_iter().next()
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-fn children(element: &AXUIElement) -> Vec<CFRetained<AXUIElement>> {
-    let Some(array) = attribute(element, "AXChildren").and_then(|v| v.downcast::<CFArray>().ok())
-    else {
-        return vec![];
-    };
-    // AXChildren always holds accessibility elements.
-    let array = unsafe { CFRetained::cast_unchecked::<CFArray<AXUIElement>>(array) };
-    array.to_vec()
-}
-
-fn title(element: &AXUIElement) -> Option<String> {
-    let title = attribute(element, "AXTitle")?.downcast::<CFString>().ok()?;
-    Some(title.to_string())
-}
-
-fn element_attribute(element: &AXUIElement, name: &str) -> Option<CFRetained<AXUIElement>> {
-    attribute(element, name)?.downcast::<AXUIElement>().ok()
-}
-
-fn attribute(element: &AXUIElement, name: &str) -> Option<CFRetained<CFType>> {
-    let mut value: *const CFType = ptr::null();
-    let name = CFString::from_str(name);
-    let error = unsafe { element.copy_attribute_value(&name, NonNull::from(&mut value)) };
-    let value = NonNull::new(value.cast_mut()).filter(|_| error == AXError::Success)?;
-    // The Copy rule: the value comes retained and is ours to release.
-    Some(unsafe { CFRetained::from_raw(value) })
+    #[test]
+    fn knows_the_private_window_item_by_shift_command_n() {
+        assert!(is_private_shortcut(Some("N"), Some(1)));
+        assert!(!is_private_shortcut(Some("N"), Some(0)));
+        assert!(!is_private_shortcut(Some("T"), Some(1)));
+        assert!(!is_private_shortcut(None, None));
+    }
 }

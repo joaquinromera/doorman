@@ -1,6 +1,8 @@
 //! Finds the browsers and profiles on this computer and opens links with
 //! them. The picker window is in the binary, under src/macos.
 
+#[cfg(target_os = "macos")]
+mod accessibility;
 pub mod choice;
 pub mod chromium;
 mod chromium_avatar;
@@ -10,17 +12,23 @@ pub mod launch;
 #[cfg(target_os = "macos")]
 pub mod safari;
 #[cfg(target_os = "macos")]
+mod safari_click;
+#[cfg(target_os = "macos")]
 mod safari_memory;
 #[cfg(target_os = "macos")]
 mod safari_menu;
 #[cfg(target_os = "macos")]
 mod safari_open;
 #[cfg(target_os = "macos")]
+mod safari_request;
+#[cfg(target_os = "macos")]
 pub mod safari_symbols;
 #[cfg(target_os = "macos")]
 pub mod timing;
 
 use choice::Choice;
+#[cfg(target_os = "macos")]
+pub use safari_request::run_request;
 #[cfg(target_os = "linux")]
 use std::path::PathBuf;
 use std::{env, path::Path};

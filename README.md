@@ -76,10 +76,9 @@ so the symptom of each is listed.
    reads Safari's File > New Window menu and clicks it. Symptom if skipped:
    only a plain Safari row, and the panel takes seconds while macOS asks.
 
-5. **Automation**, for Safari profiles: allow Doorman to control
-   System Events and Safari when asked, the first time you open a link in
-   a Safari profile. System Events clicks the profile's menu item; Safari
-   gets the link put into the new window.
+5. **Automation**, for Safari profiles: allow Doorman to control Safari
+   when asked, the first time you open a link in a Safari profile or private
+   window. Safari gets the link put into the new window.
 
 6. **Files & Folders**, for Chrome profiles: System Settings > Privacy &
    Security > Files & Folders, turn on Doorman's access to other

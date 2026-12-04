@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Safari profiles no longer need permission to control System Events.
+
 ## 0.2.0 - 2026-12-03
 
 ### Added
