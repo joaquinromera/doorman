@@ -5,7 +5,13 @@
 ### Added
 
 - Linux support: a GTK picker and an install script, tried on i3 over X11.
-- A Guest row for each Chromium-family browser.
+- A Private and a Guest row for each Chromium-family browser.
+- A Private row for Safari.
+- Safari profiles stay listed while Safari is closed.
+
+### Fixed
+
+- A link sent to a Safari profile could open an empty window.
 
 ## 0.1.0 - 2026-12-03
 

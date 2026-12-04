@@ -43,7 +43,9 @@ fn command(target: &Target, url: &str) -> Command {
             run
         }
         #[cfg(target_os = "macos")]
-        Target::SafariProfile(index) => crate::safari::open_in_profile_command(*index, url),
+        Target::SafariProfile(item) => crate::safari_open::in_profile_command(item, url),
+        #[cfg(target_os = "macos")]
+        Target::SafariPrivate => crate::safari_open::in_private_command(url),
     }
 }
 
@@ -68,6 +70,30 @@ mod tests {
         detach(&mut noisy);
         let output = noisy.output().unwrap();
         assert!(output.stdout.is_empty() && output.stderr.is_empty());
+    }
+
+    fn run(program: &str) -> Target {
+        let (program, args) = (program.into(), vec![]);
+        Target::Run { program, args }
+    }
+
+    #[test]
+    fn reports_a_program_it_cannot_start() {
+        assert!(open(&run("/usr/bin/true"), "https://x.y").is_ok());
+        assert!(open(&run("/nonexistent/browser"), "https://x.y").is_err());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn opens_safari_windows_through_applescript() {
+        let targets = [
+            Target::SafariProfile("New Work Window".into()),
+            Target::SafariPrivate,
+        ];
+        for target in targets {
+            let command = command(&target, "https://x.y");
+            assert_eq!(command.get_program(), "/usr/bin/osascript");
+        }
     }
 
     #[test]

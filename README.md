@@ -14,12 +14,16 @@ in [ROADMAP.md](ROADMAP.md).
 
 - Chrome, Brave, Edge, Vivaldi and Chromium, one row per profile, with the
   picture Chrome shows for it: the account photo, the built-in avatar
-  picked, or the initial on the profile's color. Each also gets a Guest
-  row, which opens a window that keeps nothing once closed.
-- On macOS, Safari, one row per profile while Safari is running, plain Safari
-  otherwise. Safari has no way to launch a profile, so Doorman clicks
-  File > New Window > New *Profile* Window for you. With Full Disk Access
-  each row shows the profile's symbol.
+  picked, or the initial on the profile's color. Each also gets a Private
+  row, for a window that keeps no history, and a Guest row, which also
+  leaves out your bookmarks, extensions and settings.
+- On macOS, Safari: one row per profile, or plain Safari without profiles,
+  then a Private row. Safari has no way to launch either, so Doorman clicks
+  its File menu for you. Doorman reads that menu while Safari is open and
+  remembers it for when Safari is closed; until then there is only a plain
+  Safari row. A private window is recognised by its English title, so with
+  Safari in another language it opens without the link. With Full Disk
+  Access each profile row shows the profile's symbol.
 
 The browser's own icon sits smaller on the corner of a profile's picture.
 
@@ -119,6 +123,7 @@ work but are untested.
 
 ```sh
 cargo test                       # unit, integration and latency tests
+scripts/coverage.sh              # fails on untested lines; cargo-llvm-cov
 # the rest is macOS only
 scripts/bundle-macos.sh && scripts/bench-launch.py
 ```
@@ -133,11 +138,17 @@ To release, rename Unreleased in [CHANGELOG.md](CHANGELOG.md) to the new
 version and date, set that version in `Cargo.toml`, and push a `v` tag such
 as `v0.2.0`. The release takes its notes from that section.
 
+On Linux the window tests need a display: `scripts/headless.sh cargo test`
+gives them a hidden one, using weston. CI requires every measured line to
+be tested; the macOS panel and Safari's menu are not measured.
+
 ## Privacy
 
-Links never leave your computer. Doorman reads each browser's profile list
-and pictures, and from Safari's tabs database only the profile rows, then
-hands the link to the browser you pick, nothing else.
+Links never leave your computer. Doorman keeps one file of its own on
+macOS, the names in Safari's profile menu, in `~/Library/Application
+Support/Doorman/`. Doorman reads each browser's profile list and pictures,
+and from Safari's tabs database only the profile rows, then hands the link
+to the browser you pick, nothing else.
 
 On macOS the panel asks the system to keep it out of screen capture.
 Sharing the whole screen in Google Meet on Safari leaves it out. Developers report that apps

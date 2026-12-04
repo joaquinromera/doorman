@@ -34,6 +34,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn moves_with_the_arrows_and_cancels_with_escape() {
+        let plain = ModifierType::empty();
+        assert_eq!(command(Key::Up, plain), Some(Command::Up));
+        assert_eq!(command(Key::Down, plain), Some(Command::Down));
+        assert_eq!(command(Key::Escape, plain), Some(Command::Cancel));
+    }
+
+    #[test]
     fn opens_rows_with_control_and_a_digit_from_one_to_nine() {
         let control = ModifierType::CONTROL_MASK;
         assert_eq!(command(Key::_3, control), Some(Command::Open(2)));

@@ -6,5 +6,7 @@ mod keys;
 mod picker;
 mod row;
 mod rows;
+#[cfg(test)]
+mod testing;
 
 pub use app::run;

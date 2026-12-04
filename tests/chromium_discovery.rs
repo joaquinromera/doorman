@@ -71,35 +71,38 @@ impl Drop for Scratch {
 }
 
 #[test]
-fn offers_each_profile_of_an_installed_browser_then_its_guest_mode() {
+fn offers_each_profile_of_an_installed_browser_then_its_private_and_guest_windows() {
     let scratch = Scratch::new("profiles");
     let app = scratch.install_chrome();
     scratch.write_local_state(
-        r#"{"profile":{"info_cache":{"Default":{"name":"Personal"},"Profile 3":{"name":"Work"}}}}"#,
+        r#"{"profile":{"last_used":"Profile 3",
+            "info_cache":{"Default":{"name":"Personal"},"Profile 3":{"name":"Work"}}}}"#,
     );
     let choices = scratch.choices();
     let titles: Vec<_> = choices
         .iter()
         .map(|c| (c.browser.as_str(), c.title()))
         .collect();
-    let expected = ["Personal", "Work", "Guest"].map(|title| ("Chrome", title));
+    let expected = ["Personal", "Work", "Private", "Guest"].map(|title| ("Chrome", title));
     assert_eq!(titles, expected);
     let app = app.to_string_lossy();
     let work = "--profile-directory=Profile 3";
-    assert_eq!(choices[1].target, open_with(&app, work));
-    assert_eq!(choices[2].target, open_with(&app, "--guest"));
+    assert_eq!(choices[1].target, open_with(&app, &[work]));
+    assert_eq!(choices[2].target, open_with(&app, &[work, "--incognito"]));
+    assert_eq!(choices[3].target, open_with(&app, &["--guest"]));
 }
 
 #[cfg(target_os = "macos")]
-fn open_with(app: &str, flag: &str) -> Target {
-    let args = ["-na", app, "--args", flag].map(String::from).to_vec();
+fn open_with(app: &str, flags: &[&str]) -> Target {
+    let args = [&["-na", app, "--args"], flags].concat();
+    let args = args.into_iter().map(String::from).collect();
     let program = "/usr/bin/open".into();
     Target::Run { program, args }
 }
 
 #[cfg(target_os = "linux")]
-fn open_with(app: &str, flag: &str) -> Target {
-    let args = vec![flag.into()];
+fn open_with(app: &str, flags: &[&str]) -> Target {
+    let args = flags.iter().map(|&f| f.into()).collect();
     let program = app.into();
     Target::Run { program, args }
 }
@@ -110,7 +113,7 @@ fn offers_the_default_profile_when_the_browser_never_ran() {
     scratch.install_chrome();
     let choices = scratch.choices();
     let titles: Vec<_> = choices.iter().map(Choice::title).collect();
-    assert_eq!(titles, ["Default", "Guest"]);
+    assert_eq!(titles, ["Default", "Private", "Guest"]);
 }
 
 #[test]
@@ -138,6 +141,7 @@ fn shows_the_account_photo_when_its_file_is_there_and_the_initial_otherwise() {
         [
             Some(photo),
             Some(Picture::Initial(Some(0xFFFF_FFFF))),
+            Some(Picture::Initial(None)),
             Some(Picture::Initial(None))
         ]
     );
@@ -156,5 +160,5 @@ fn shows_a_built_in_avatar_once_chrome_has_downloaded_it() {
     let pictures: Vec<_> = scratch.choices().into_iter().map(|c| c.picture).collect();
     let dragon = Picture::Photo(dragon.to_string_lossy().into());
     let initial = || Some(Picture::Initial(None));
-    assert_eq!(pictures, [Some(dragon), initial(), initial()]);
+    assert_eq!(pictures, [Some(dragon), initial(), initial(), initial()]);
 }

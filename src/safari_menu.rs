@@ -13,25 +13,22 @@ const MESSAGING_TIMEOUT_SECONDS: f32 = 0.3;
 /// Menus by position, not title, so other languages work: 2 is File.
 const FILE_MENU_POSITION: usize = 2;
 
-/// The submenu's item titles, such as "New Work Window"; none when Safari is
-/// not running, has no profiles, or Doorman lacks Accessibility.
-pub fn profile_items() -> Vec<String> {
-    let Some(submenu) = new_window_submenu() else {
-        return vec![];
-    };
-    let titles = children(&submenu)
-        .into_iter()
-        .filter_map(|item| title(&item));
-    titles.collect()
+/// The submenu's item titles, such as "New Work Window", none without
+/// profiles. None when the menu cannot be read: Safari is not running, or
+/// Doorman lacks Accessibility.
+pub fn profile_items() -> Option<Vec<String>> {
+    let new_window = new_window_item()?;
+    let items = first_child(&new_window).map_or(vec![], |submenu| children(&submenu));
+    let titles = items.into_iter().filter_map(|item| title(&item));
+    Some(titles.collect())
 }
 
-fn new_window_submenu() -> Option<CFRetained<AXUIElement>> {
+fn new_window_item() -> Option<CFRetained<AXUIElement>> {
     let safari = safari()?;
     let menu_bar = element_attribute(&safari, "AXMenuBar")?;
     let file = children(&menu_bar).into_iter().nth(FILE_MENU_POSITION)?;
     let file_menu = first_child(&file)?;
-    let new_window = first_child(&file_menu)?;
-    first_child(&new_window)
+    first_child(&file_menu)
 }
 
 fn safari() -> Option<CFRetained<AXUIElement>> {

@@ -7,12 +7,12 @@ use super::{
     rows::Rows,
 };
 use doorman::{choice::Choice, launch};
-use gtk::{glib, pango, prelude::*};
+use gtk::{gdk, glib, pango, prelude::*};
 use std::rc::Rc;
 
 const WIDTH: i32 = 600;
 
-struct Picker {
+pub struct Picker {
     url: String,
     choices: Vec<Choice>,
     window: gtk::ApplicationWindow,
@@ -28,7 +28,7 @@ pub fn show(
     url: String,
     choices: Vec<Choice>,
     on_finish: impl Fn() + 'static,
-) {
+) -> Rc<Picker> {
     let picker = Rc::new(Picker::new(app, url, choices, Box::new(on_finish)));
     listen_to_search(&picker);
     listen_to_rows(&picker);
@@ -37,6 +37,7 @@ pub fn show(
     picker.show_matching_rows();
     picker.window.present();
     picker.search.grab_focus();
+    picker
 }
 
 fn listen_to_search(picker: &Rc<Picker>) {
@@ -63,13 +64,7 @@ fn listen_to_keys(picker: &Rc<Picker>) {
     // Ahead of the search field, which would take the arrows.
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
     let this = picker.clone();
-    keys.connect_key_pressed(move |_, key, _, modifiers| {
-        let Some(command) = keys::command(key, modifiers) else {
-            return glib::Propagation::Proceed;
-        };
-        this.run(command);
-        glib::Propagation::Stop
-    });
+    keys.connect_key_pressed(move |_, key, _, modifiers| this.press(key, modifiers));
     picker.window.add_controller(keys);
 }
 
@@ -102,6 +97,15 @@ impl Picker {
             rows,
             on_finish,
         }
+    }
+
+    /// Act on a key the picker knows, and let the search field have the rest.
+    fn press(&self, key: gdk::Key, modifiers: gdk::ModifierType) -> glib::Propagation {
+        let Some(command) = keys::command(key, modifiers) else {
+            return glib::Propagation::Proceed;
+        };
+        self.run(command);
+        glib::Propagation::Stop
     }
 
     fn run(&self, command: Command) {
@@ -180,3 +184,6 @@ fn link_label(url: &str) -> gtk::Label {
     link.add_css_class("link");
     link
 }
+
+#[cfg(test)]
+mod tests;

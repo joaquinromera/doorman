@@ -14,14 +14,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev weston
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: rustfmt, clippy, llvm-tools-preview
       - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@cargo-llvm-cov
       - run: scripts/release-notes.sh 0.1.0
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
-      # tests/latency.rs is left out: its budgets are for a real Mac with
-      # real browsers, not a shared runner.
-      - run: cargo test --lib --bins --test chromium_discovery
+      # Runs the tests, and fails when a line goes untested.
+      - run: scripts/coverage.sh
