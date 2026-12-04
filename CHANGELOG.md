@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Rules on macOS that skip the panel, by time and source app; Option shows it.
+
 ## 0.2.0 - 2026-12-03
 
 ### Added

@@ -34,16 +34,16 @@ there is also what the shortcuts open, and has to stay put between links.
 
 ## Rules that skip the panel
 
-Pick the profile without asking when a rule matches, for example:
+On macOS, rules by time and source app are in (see the README). Still to do:
 
-- **Time:** during work hours, open in the work profile.
 - **Place:** at the office, open in the work profile. Needs Location
   Services, one more permission to ask for.
-- **Source app:** a link from Slack opens in the Slack profile on Brave.
-  macOS tells the app which process sent the link.
-
-Open questions: what wins when two rules match, and how to get the panel
-anyway when a rule picked wrong.
+- **Linux:** the rule logic builds and is tested there, but is not wired in:
+  nothing tells Doorman which app sent a link, and time rules alone are
+  still to be hooked up.
+- Waiting for each rule's launch: one that starts and then fails, such as
+  Safari's script, loses the link instead of showing the panel.
+- A way to write rules without editing JSON.
 
 ## Fewer permissions
 
