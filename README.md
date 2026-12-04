@@ -23,7 +23,8 @@ in [ROADMAP.md](ROADMAP.md).
   remembers it for when Safari is closed; until then there is only a plain
   Safari row. A private window is recognised by its English title, so with
   Safari in another language it opens without the link. With Full Disk
-  Access each profile row shows the profile's symbol.
+  Access each profile row shows the profile's symbol, and profiles removed
+  while Safari was closed drop out of the list.
 
 The browser's own icon sits smaller on the corner of a profile's picture.
 
