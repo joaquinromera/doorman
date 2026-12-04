@@ -2,15 +2,23 @@
 //! "Browser / Profile" or just "Browser" per line.
 
 use crate::choice::Choice;
-use std::{fs, path::Path};
+use std::{
+    fs,
+    io::{self, Write},
+    path::Path,
+};
 
 /// Sort `choices` as `file` lists them: browsers by the first line naming
 /// them, rows within a browser by their own line. What is not listed comes
-/// after what is, in the order found. A file that cannot be read changes
-/// nothing.
+/// after what is, in the order found. A missing file is written with the
+/// current order, to edit; one that cannot be read changes nothing.
 pub fn arrange(choices: &mut [Choice], file: &Path) {
-    if let Ok(text) = fs::read_to_string(file) {
-        sort(choices, &text);
+    match fs::read_to_string(file) {
+        Ok(text) => sort(choices, &text),
+        Err(e) if e.kind() == io::ErrorKind::NotFound && !choices.is_empty() => {
+            write(choices, file)
+        }
+        Err(_) => {}
     }
 }
 
@@ -36,6 +44,27 @@ fn rank(choice: &Choice, lines: &[(&str, Option<&str>)]) -> (usize, usize) {
     let of_row = lines.iter().position(|&line| line == row);
     let last = usize::MAX;
     (of_browser.unwrap_or(last), of_row.unwrap_or(last))
+}
+
+/// Save the order of `choices` in `file`, never over an existing one.
+fn write(choices: &[Choice], file: &Path) {
+    // Without the file, the rows just stay in the order found.
+    let _ = file.parent().map(fs::create_dir_all);
+    let created = fs::File::create_new(file);
+    let _ = created.and_then(|mut f| f.write_all(listing(choices).as_bytes()));
+}
+
+/// One line per row, leaving out private and guest windows: unlisted, they
+/// stay below profiles found later, such as once permissions are granted.
+fn listing(choices: &[Choice]) -> String {
+    // shortcut: told apart by name, so a profile named like one is left out
+    // too; mark windows in Choice if that matters.
+    let window = |c: &&Choice| matches!(c.profile.as_deref(), Some("Private" | "Guest"));
+    let line = |c: &Choice| match &c.profile {
+        Some(profile) => format!("{} / {profile}\n", c.browser),
+        None => format!("{}\n", c.browser),
+    };
+    choices.iter().filter(|c| !window(c)).map(line).collect()
 }
 
 #[cfg(test)]
@@ -108,6 +137,34 @@ mod tests {
             "Edge",
         ];
         assert_eq!(arranged(&found, &file), expected);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn writes_a_missing_file_only_when_there_are_rows() {
+        let dir = scratch("missing");
+        let file = dir.join("doorman/order.txt");
+        assert!(arranged(&[], &file).is_empty());
+        assert!(!file.exists());
+        let found = [
+            "Chrome / Default",
+            "Chrome / Private",
+            "Chrome / Guest",
+            "Safari",
+        ];
+        assert_eq!(arranged(&found, &file), found);
+        let written = fs::read_to_string(&file).unwrap();
+        assert_eq!(written, "Chrome / Default\nSafari\n");
+        // Profiles found later still come before the windows.
+        let later = [
+            "Chrome / Me",
+            "Chrome / Work",
+            "Chrome / Private",
+            "Chrome / Guest",
+            "Safari",
+        ];
+        assert_eq!(arranged(&later, &file), later);
+        assert_eq!(fs::read_to_string(&file).unwrap(), written);
         fs::remove_dir_all(dir).unwrap();
     }
 
