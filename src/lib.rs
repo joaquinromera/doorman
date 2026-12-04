@@ -43,7 +43,9 @@ pub fn all_choices() -> Vec<Choice> {
 #[cfg(target_os = "linux")]
 pub fn all_choices() -> Vec<Choice> {
     // Chrome looks for its data in the same place.
-    let config = env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
+    // Empty counts as unset, or paths would hang off the current folder.
+    let config = env::var_os("XDG_CONFIG_HOME").filter(|dir| !dir.is_empty());
+    let config = config.map(PathBuf::from);
     let home = env::var("HOME").unwrap_or_default();
     let config = config.unwrap_or_else(|| Path::new(&home).join(".config"));
     chromium::choices(Path::new("/usr/bin"), &config)
