@@ -3,6 +3,7 @@
 
 pub mod choice;
 pub mod chromium;
+mod chromium_avatar;
 pub mod chromium_profile;
 pub mod initial;
 pub mod launch;
