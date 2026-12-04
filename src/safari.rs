@@ -11,9 +11,10 @@ const SAFARI_APP: &str = "/Applications/Safari.app";
 
 /// One choice per Safari profile, showing its symbol from `profiles` (by
 /// title), or a plain Safari choice without profiles, then a private
-/// window. The menu last read is kept in `memory` for when Safari is closed.
+/// window. The menu last read is kept in `memory` for when Safari is closed,
+/// and then only the profiles still in `profiles` are offered.
 pub fn choices(profiles: &HashMap<String, Option<String>>, memory: &Path) -> Vec<Choice> {
-    let menu = safari_memory::latest(safari_menu::profile_items(), memory);
+    let menu = safari_memory::latest(safari_menu::profile_items(), memory, profiles);
     choices_for(menu.as_deref(), profiles)
 }
 
