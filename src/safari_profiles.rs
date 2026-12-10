@@ -22,7 +22,9 @@ pub fn profiles(database: &Path) -> HashMap<String, Option<String>> {
 
 fn profile_rows(database: &Path) -> rusqlite::Result<Vec<(String, Vec<u8>)>> {
     let db = Connection::open_with_flags(database, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-    let sql = "SELECT title, extra_attributes FROM bookmarks WHERE type = 1 AND subtype = 2";
+    // A deleted profile can keep its row, marked deleted.
+    let sql = "SELECT title, extra_attributes FROM bookmarks
+               WHERE type = 1 AND subtype = 2 AND deleted = 0";
     let mut query = db.prepare(sql)?;
     let rows = query.query_map([], |row| {
         let title: Option<String> = row.get(0)?;
@@ -107,9 +109,10 @@ mod tests {
         let path = std::env::temp_dir().join(format!("doorman-tabs-{}.db", std::process::id()));
         let db = Connection::open(&path).unwrap();
         let sql = format!(
-            "CREATE TABLE bookmarks (title, extra_attributes, type, subtype);
-             INSERT INTO bookmarks VALUES (NULL, X'{DEFAULT_PROFILE}', 1, 2);
-             INSERT INTO bookmarks VALUES ('Work', NULL, 1, 2);"
+            "CREATE TABLE bookmarks (title, extra_attributes, type, subtype, deleted);
+             INSERT INTO bookmarks VALUES (NULL, X'{DEFAULT_PROFILE}', 1, 2, 0);
+             INSERT INTO bookmarks VALUES ('Work', NULL, 1, 2, 0);
+             INSERT INTO bookmarks VALUES ('Gone', NULL, 1, 2, 1);"
         );
         db.execute_batch(&sql).unwrap();
         let found = profiles(&path);
