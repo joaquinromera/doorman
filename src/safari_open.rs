@@ -12,6 +12,25 @@ use std::process::Command;
 const OPEN_LINK: &str = r#"
 on run argv
     set {wanted, itemName, windowPrefix, pageAddress} to argv
+    try
+        openLink(wanted, itemName, windowPrefix, pageAddress)
+    on error errorMessage
+        -- Doorman has quit by now, so this is the last chance to show it.
+        tellFailure(wanted, pageAddress, errorMessage)
+    end try
+end run
+
+-- A private link must never reach a normal window, so it only gets told.
+on tellFailure(wanted, pageAddress, errorMessage)
+    if wanted is "private" then
+        display notification errorMessage with title "Doorman: no private window for the link"
+    else
+        do shell script "/usr/bin/open -b com.apple.Safari " & quoted form of pageAddress
+        display notification errorMessage with title "Doorman: opened outside the profile"
+    end if
+end tellFailure
+
+on openLink(wanted, itemName, windowPrefix, pageAddress)
     set wasRunning to application "Safari" is running
     if windowPrefix is not "" and wasRunning then
         -- On any error the link still gets its new window below.
@@ -53,7 +72,7 @@ on run argv
         end repeat
     end tell
     error "Safari opened no window for the link"
-end run
+end openLink
 
 -- Safari names a profile's window "<profile> — <page>", windows in front
 -- first. All of them in one event: one per window adds up with many open.
