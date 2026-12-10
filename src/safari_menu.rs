@@ -24,8 +24,8 @@ pub fn profile_items() -> Option<Vec<String>> {
         Some(submenu) => children(&submenu)?,
         None => vec![],
     };
-    let titles = items.into_iter().filter_map(|item| title(&item));
-    Some(titles.collect())
+    // Nor may a failed title read drop a profile.
+    items.iter().map(|item| title(item)).collect()
 }
 
 fn new_window_item() -> Option<CFRetained<AXUIElement>> {
