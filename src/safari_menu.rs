@@ -39,10 +39,10 @@ fn new_window_item() -> Option<CFRetained<AXUIElement>> {
 fn safari() -> Option<CFRetained<AXUIElement>> {
     let bundle_id = NSString::from_str("com.apple.Safari");
     let running = NSRunningApplication::runningApplicationsWithBundleIdentifier(&bundle_id);
-    let safari =
-        unsafe { AXUIElement::new_application(running.firstObject()?.processIdentifier()) };
-    unsafe { safari.set_messaging_timeout(MESSAGING_TIMEOUT_SECONDS) };
-    Some(safari)
+    // On the system-wide element it covers every element read, not just this.
+    unsafe { AXUIElement::new_system_wide().set_messaging_timeout(MESSAGING_TIMEOUT_SECONDS) };
+    let pid = running.firstObject()?.processIdentifier();
+    Some(unsafe { AXUIElement::new_application(pid) })
 }
 
 fn first_child(element: &AXUIElement) -> Option<CFRetained<AXUIElement>> {
