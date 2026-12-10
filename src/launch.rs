@@ -43,7 +43,10 @@ fn command(target: &Target, url: &str) -> Command {
             run
         }
         #[cfg(target_os = "macos")]
-        Target::SafariProfile(item) => crate::safari_open::in_profile_command(item, url),
+        Target::SafariProfile {
+            item,
+            window_prefix,
+        } => crate::safari_open::in_profile_command(item, window_prefix.as_deref(), url),
         #[cfg(target_os = "macos")]
         Target::SafariPrivate => crate::safari_open::in_private_command(url),
     }
@@ -87,7 +90,10 @@ mod tests {
     #[test]
     fn opens_safari_windows_through_applescript() {
         let targets = [
-            Target::SafariProfile("New Work Window".into()),
+            Target::SafariProfile {
+                item: "New Work Window".into(),
+                window_prefix: None,
+            },
             Target::SafariPrivate,
         ];
         for target in targets {

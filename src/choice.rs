@@ -30,9 +30,14 @@ pub enum Picture {
 pub enum Target {
     /// Run `program` with `args` followed by the URL.
     Run { program: String, args: Vec<String> },
-    /// Click the entry of this name in Safari's File > New Window submenu.
+    /// A new tab in Safari's front window whose name starts with
+    /// `window_prefix`, or else a click on the entry `item` of its File > New
+    /// Window submenu.
     #[cfg(target_os = "macos")]
-    SafariProfile(String),
+    SafariProfile {
+        item: String,
+        window_prefix: Option<String>,
+    },
     /// A new private Safari window.
     #[cfg(target_os = "macos")]
     SafariPrivate,

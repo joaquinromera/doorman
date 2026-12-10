@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- A Safari profile link opens as a tab in that profile's open window.
+
 ### Fixed
 
 - Browsers opened behind a terminal using secure keyboard entry, or 2 s late.

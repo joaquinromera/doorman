@@ -18,12 +18,14 @@ in [ROADMAP.md](ROADMAP.md).
   row, for a window that keeps no history, and a Guest row, which also
   leaves out your bookmarks, extensions and settings.
 - On macOS, Safari: one row per profile, or plain Safari without profiles,
-  then a Private row. Safari has no way to launch either, so Doorman clicks
-  its File menu for you. Doorman reads that menu while Safari is open and
-  remembers it for when Safari is closed; until then there is only a plain
-  Safari row. A private window is recognised by its English title, so with
-  Safari in another language it opens without the link. With Full Disk
-  Access each profile row shows the profile's symbol.
+  then a Private row. A profile link opens as a tab in that profile's window
+  in front, if one is open and Safari is in English. Otherwise, since Safari
+  has no way to launch a profile or a private window, Doorman clicks its File
+  menu for you. Doorman reads that menu while Safari is open and remembers it
+  for when Safari is closed; until then there is only a plain Safari row. A
+  private window is recognised by its English title, so with Safari in
+  another language it opens without the link. With Full Disk Access each
+  profile row shows the profile's symbol.
 
 The browser's own icon sits smaller on the corner of a profile's picture.
 
@@ -79,7 +81,8 @@ so the symptom of each is listed.
 5. **Automation**, for Safari profiles: allow Doorman to control
    System Events and Safari when asked, the first time you open a link in
    a Safari profile. System Events clicks the profile's menu item; Safari
-   gets the link put into the new window.
+   gets the link put into the new window, or a new tab of the profile's
+   open window.
 
 6. **Files & Folders**, for Chrome profiles: System Settings > Privacy &
    Security > Files & Folders, turn on Doorman's access to other
