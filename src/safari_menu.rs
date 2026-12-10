@@ -14,11 +14,16 @@ const MESSAGING_TIMEOUT_SECONDS: f32 = 0.3;
 const FILE_MENU_POSITION: usize = 2;
 
 /// The submenu's item titles, such as "New Work Window", none without
-/// profiles. None when the menu cannot be read: Safari is not running, or
-/// Doorman lacks Accessibility.
+/// profiles. None when the menu cannot be read: Safari is not running or
+/// too busy to answer, or Doorman lacks Accessibility.
 pub fn profile_items() -> Option<Vec<String>> {
     let new_window = new_window_item()?;
-    let items = first_child(&new_window).map_or(vec![], |submenu| children(&submenu));
+    // Without profiles the item reads as having no children; a failed read
+    // must not pass for that, or it would wipe the remembered profiles.
+    let items = match children(&new_window)?.into_iter().next() {
+        Some(submenu) => children(&submenu)?,
+        None => vec![],
+    };
     let titles = items.into_iter().filter_map(|item| title(&item));
     Some(titles.collect())
 }
@@ -26,7 +31,7 @@ pub fn profile_items() -> Option<Vec<String>> {
 fn new_window_item() -> Option<CFRetained<AXUIElement>> {
     let safari = safari()?;
     let menu_bar = element_attribute(&safari, "AXMenuBar")?;
-    let file = children(&menu_bar).into_iter().nth(FILE_MENU_POSITION)?;
+    let file = children(&menu_bar)?.into_iter().nth(FILE_MENU_POSITION)?;
     let file_menu = first_child(&file)?;
     first_child(&file_menu)
 }
@@ -41,17 +46,17 @@ fn safari() -> Option<CFRetained<AXUIElement>> {
 }
 
 fn first_child(element: &AXUIElement) -> Option<CFRetained<AXUIElement>> {
-    children(element).into_iter().next()
+    children(element)?.into_iter().next()
 }
 
-fn children(element: &AXUIElement) -> Vec<CFRetained<AXUIElement>> {
-    let Some(array) = attribute(element, "AXChildren").and_then(|v| v.downcast::<CFArray>().ok())
-    else {
-        return vec![];
-    };
+/// None when the read fails; an element without children reads as empty.
+fn children(element: &AXUIElement) -> Option<Vec<CFRetained<AXUIElement>>> {
+    let array = attribute(element, "AXChildren")?
+        .downcast::<CFArray>()
+        .ok()?;
     // AXChildren always holds accessibility elements.
     let array = unsafe { CFRetained::cast_unchecked::<CFArray<AXUIElement>>(array) };
-    array.to_vec()
+    Some(array.to_vec())
 }
 
 fn title(element: &AXUIElement) -> Option<String> {
