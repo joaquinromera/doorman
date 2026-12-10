@@ -23,8 +23,7 @@ menu, less those the tabs database no longer has. Still missing:
 
 - A profile renamed while Safari is closed drops out under its old name
   and is not listed under the new one; a new profile is not listed either.
-  Opening Safari fixes both at the next link. The default profile, first in
-  the menu, always stays.
+  Opening Safari fixes both at the next link.
 - Without Full Disk Access nothing can be checked, and a removed or renamed
   profile stays listed, with a row that opens nothing.
 
