@@ -1,5 +1,6 @@
-//! Opens a link in a new Safari window of a profile, or in a private one.
-//! Safari has no launch option for either, so this clicks its menu through
+//! Opens a link in a Safari profile, as a tab of its window in front or else
+//! in a new window, or in a new private window. Safari has no launch option
+//! for a profile, so a new window comes from clicking its menu through
 //! System Events.
 
 use std::process::Command;
@@ -8,10 +9,16 @@ use std::process::Command;
 // The private window item is found by its shortcut, Shift-Command-N.
 // shortcut: a private window is recognised by its English title only, so in
 // other languages it opens empty; add titles as people ask.
-const OPEN_IN_NEW_WINDOW: &str = r#"
+const OPEN_LINK: &str = r#"
 on run argv
-    set {wanted, itemName, pageAddress} to argv
+    set {wanted, itemName, windowPrefix, pageAddress} to argv
     set wasRunning to application "Safari" is running
+    if windowPrefix is not "" and wasRunning then
+        -- On any error the link still gets its new window below.
+        try
+            if openInProfileWindow(windowPrefix, pageAddress) then return
+        end try
+    end if
     if not wasRunning then
         comeForward()
         waitForStartup()
@@ -48,6 +55,46 @@ on run argv
     error "Safari opened no window for the link"
 end run
 
+-- Safari names a profile's window "<profile> — <page>", windows in front
+-- first. All of them in one event: one per window adds up with many open.
+-- Private windows don't carry the profile, so they stay out.
+-- shortcut: one whose page title, or a tab group, starts with the very prefix
+-- still matches; check its AXTitle through System Events if that bites.
+on openInProfileWindow(windowPrefix, pageAddress)
+    tell application "Safari"
+        set {windowIds, windowNames} to {id, name} of every window
+        repeat with i from 1 to count of windowIds
+            set windowId to item i of windowIds
+            if my startsWithPrefix(item i of windowNames, windowPrefix) then
+                -- Again by id: the window could have closed or been renamed.
+                if my startsWithPrefix(name of window id windowId, windowPrefix) then
+                    tell window id windowId to set current tab to (make new tab at end of tabs with properties {URL:pageAddress})
+                    my showWindow(windowId)
+                    return true
+                end if
+            end if
+        end repeat
+    end tell
+    return false
+end openInProfileWindow
+
+on startsWithPrefix(windowName, windowPrefix)
+    considering case
+        return windowName starts with windowPrefix
+    end considering
+end startsWithPrefix
+
+-- The link is in by now, so a failure here must not open it a second time.
+on showWindow(windowId)
+    try
+        tell application "Safari"
+            set miniaturized of window id windowId to false
+            set index of window id windowId to 1
+        end tell
+        comeForward()
+    end try
+end showWindow
+
 -- Not "activate": while a terminal holds secure keyboard entry macOS refuses
 -- it, and the script would wait two seconds for nothing.
 on comeForward()
@@ -69,13 +116,15 @@ end closeStartupWindow
 
 -- Safari ignores an address given to a window that is still opening, so give
 -- it until the tab takes it. By id: a position can move to another window.
+-- The tab is held from the start: another link may add one to the window.
 on showInWindow(windowId, pageAddress)
     tell application "Safari"
+        set linkTab to current tab of window id windowId
         repeat 25 times
-            set shown to URL of current tab of window id windowId
-            set URL of current tab of window id windowId to pageAddress
+            set shown to URL of linkTab
+            set URL of linkTab to pageAddress
             delay 0.2
-            if (URL of current tab of window id windowId) is not shown then return
+            if (URL of linkTab) is not shown then return
         end repeat
     end tell
     error "Safari did not take the link"
@@ -129,20 +178,21 @@ on frontIsPrivate()
 end frontIsPrivate
 "#;
 
-/// Opens `url` in a new window of the profile whose menu item is `item`.
-pub fn in_profile_command(item: &str, url: &str) -> Command {
-    command("profile", item, url)
+/// Opens `url` in a new tab of Safari's front window whose name starts with
+/// `window_prefix`, or else in a new window from the menu item `item`.
+pub fn in_profile_command(item: &str, window_prefix: Option<&str>, url: &str) -> Command {
+    command("profile", item, window_prefix.unwrap_or(""), url)
 }
 
 /// Opens `url` in a new private window.
 pub fn in_private_command(url: &str) -> Command {
-    command("private", "", url)
+    command("private", "", "", url)
 }
 
-fn command(kind: &str, item: &str, url: &str) -> Command {
+fn command(kind: &str, item: &str, window_prefix: &str, url: &str) -> Command {
     // Names and the URL go in as arguments, never into the script text.
     let mut osascript = Command::new("/usr/bin/osascript");
-    osascript.args(["-e", OPEN_IN_NEW_WINDOW, kind, item, url]);
+    osascript.args(["-e", OPEN_LINK, kind, item, window_prefix, url]);
     osascript
 }
 
@@ -158,24 +208,26 @@ mod tests {
 
     #[test]
     fn passes_the_window_wanted_and_the_url_as_arguments() {
-        let profile = in_profile_command("New Work Window", "https://x.y");
+        let profile = in_profile_command("New Work Window", Some("Work — "), "https://x.y");
         assert_eq!(
             arguments(&profile),
-            ["profile", "New Work Window", "https://x.y"]
+            ["profile", "New Work Window", "Work — ", "https://x.y"]
         );
+        let unnamed = in_profile_command("New Work Window", None, "https://x.y");
+        assert_eq!(arguments(&unnamed)[2], "");
         let private = in_private_command("https://x.y");
-        assert_eq!(arguments(&private), ["private", "", "https://x.y"]);
+        assert_eq!(arguments(&private), ["private", "", "", "https://x.y"]);
     }
 
     #[test]
     fn brings_safari_forward_without_waiting_on_activate() {
-        assert!(!OPEN_IN_NEW_WINDOW.contains("to activate"));
+        assert!(!OPEN_LINK.contains("to activate"));
     }
 
     #[test]
     fn is_a_script_that_compiles() {
         let compiled = Command::new("/usr/bin/osacompile")
-            .args(["-o", "/dev/null", "-e", OPEN_IN_NEW_WINDOW])
+            .args(["-o", "/dev/null", "-e", OPEN_LINK])
             .stderr(Stdio::inherit())
             .status()
             .unwrap();

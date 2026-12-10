@@ -23,7 +23,9 @@ fn choices_for(items: Option<&[String]>, symbols: &HashMap<String, String>) -> V
     let Some(items) = items else {
         return vec![plain_choice()];
     };
-    let profile = |(i, item): (usize, &String)| profile_choice(i + 1, item, symbols);
+    let profile = |(i, item): (usize, &String)| {
+        profile_choice(i + 1, item, window_prefix(item, items), symbols)
+    };
     let mut choices: Vec<_> = items.iter().enumerate().map(profile).collect();
     if choices.is_empty() {
         choices.push(plain_choice());
@@ -56,7 +58,12 @@ fn plain_choice() -> Choice {
     }
 }
 
-fn profile_choice(index: usize, menu_item: &str, symbols: &HashMap<String, String>) -> Choice {
+fn profile_choice(
+    index: usize,
+    menu_item: &str,
+    window_prefix: Option<String>,
+    symbols: &HashMap<String, String>,
+) -> Choice {
     let name = profile_name(menu_item);
     let symbol = symbol_of(index, name, symbols).cloned();
     Choice {
@@ -64,7 +71,10 @@ fn profile_choice(index: usize, menu_item: &str, symbols: &HashMap<String, Strin
         profile: Some(name.into()),
         app: SAFARI_APP.into(),
         picture: symbol.map(Picture::Symbol),
-        target: Target::SafariProfile(menu_item.into()),
+        target: Target::SafariProfile {
+            item: menu_item.into(),
+            window_prefix,
+        },
     }
 }
 
@@ -82,10 +92,26 @@ fn symbol_of<'a>(
 /// "New Work Window" becomes "Work"; other titles, such as other languages,
 /// stay whole.
 fn profile_name(menu_item: &str) -> &str {
-    let name = menu_item
-        .strip_prefix("New ")
-        .and_then(|s| s.strip_suffix(" Window"));
-    name.unwrap_or(menu_item)
+    english_name(menu_item).unwrap_or(menu_item)
+}
+
+fn english_name(menu_item: &str) -> Option<&str> {
+    let name = menu_item.strip_prefix("New ");
+    name.and_then(|s| s.strip_suffix(" Window"))
+}
+
+/// How the names of the profile's windows start, "Work — ", as Safari titles
+/// them. None when that can't single them out: a menu in another language,
+/// or another profile in `menu` whose windows' names could start the same.
+// shortcut: other languages never reuse a window; learn their menu wording
+// if people ask.
+fn window_prefix(menu_item: &str, menu: &[String]) -> Option<String> {
+    let own = format!("{} — ", english_name(menu_item)?);
+    let clashes = |other: &String| {
+        let theirs = format!("{} — ", profile_name(other));
+        other != menu_item && (theirs.starts_with(&own) || own.starts_with(&theirs))
+    };
+    (!menu.iter().any(clashes)).then_some(own)
 }
 
 #[cfg(test)]
@@ -116,18 +142,37 @@ mod tests {
     }
 
     #[test]
-    fn remembers_the_menu_item_to_click() {
-        let choice = profile_choice(2, "New Neo Window", &HashMap::new());
+    fn remembers_the_menu_item_to_click_and_how_its_windows_are_named() {
+        let menu = ["New Neo Window".to_string()];
+        let choice = choices_for(Some(&menu), &HashMap::new()).remove(0);
         assert_eq!(choice.title(), "Neo");
-        let item = Target::SafariProfile("New Neo Window".into());
-        assert_eq!(choice.target, item);
+        let target = Target::SafariProfile {
+            item: "New Neo Window".into(),
+            window_prefix: Some("Neo — ".into()),
+        };
+        assert_eq!(choice.target, target);
+    }
+
+    #[test]
+    fn names_windows_only_of_profiles_it_can_tell_apart() {
+        let menu = [
+            "New Work Window",
+            "New Work — Old Window",
+            "New Workshop Window",
+        ];
+        let menu = menu.map(String::from);
+        let prefix = |item| window_prefix(item, &menu);
+        assert_eq!(prefix("New Work Window"), None);
+        assert_eq!(prefix("New Work — Old Window"), None);
+        assert_eq!(prefix("New Workshop Window"), Some("Workshop — ".into()));
+        assert_eq!(window_prefix("Nueva ventana Trabajo", &[]), None);
     }
 
     #[test]
     fn shows_each_profile_symbol_and_the_untitled_one_on_the_default_profile() {
         let symbols = [("", "person.fill"), ("Music", "guitars.fill")];
         let symbols = symbols.map(|(t, s)| (t.into(), s.into())).into();
-        let picture = |index, item| profile_choice(index, item, &symbols).picture;
+        let picture = |index, item| profile_choice(index, item, None, &symbols).picture;
         let symbol = |name: &str| Some(Picture::Symbol(name.into()));
         assert_eq!(picture(1, "New Personal Window"), symbol("person.fill"));
         assert_eq!(picture(2, "New Music Window"), symbol("guitars.fill"));
