@@ -50,9 +50,32 @@ pub fn symbol_name(plist: &[u8]) -> Option<String> {
     Some(name.downcast::<NSString>().ok()?.to_string())
 }
 
+/// The menu `items` whose profile is among `profiles`, by title, or all of
+/// them when no profiles are known. The default profile, first in the menu,
+/// has no title and is always kept.
+// shortcut: a title found anywhere in an item keeps it, so a removed "Side
+// Project" stays while "Side" exists; match whole names if menu wording is
+// ever known in every language.
+pub fn still_listed(items: Vec<String>, profiles: &HashMap<String, Option<String>>) -> Vec<String> {
+    if profiles.is_empty() {
+        return items;
+    }
+    let named = |item: &str| {
+        let mut titles = profiles.keys().filter(|title| !title.is_empty());
+        titles.any(|title| item.contains(title.as_str()))
+    };
+    let listed = |(i, item): &(usize, String)| *i == 0 || named(item);
+    let kept = items.into_iter().enumerate().filter(listed);
+    kept.map(|(_, item)| item).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn titled(titles: &[&str]) -> HashMap<String, Option<String>> {
+        titles.iter().map(|&t| (t.into(), None)).collect()
+    }
 
     /// The default profile's attributes, as Safari 26 stores them.
     const DEFAULT_PROFILE: &str = "62706C6973743030D2010203045F101C4261636B67726F756E64496D6167654D6F64696669656453746174655F100F53796D626F6C496D6167654E616D6510015B706572736F6E2E66696C6C080D2C3E40000000000000010100000000000000050000000000000000000000000000004C";
@@ -95,5 +118,20 @@ mod tests {
     #[test]
     fn finds_nothing_when_the_database_cannot_be_read() {
         assert!(profiles(Path::new("/nonexistent/SafariTabs.db")).is_empty());
+    }
+
+    #[test]
+    fn finds_profile_titles_in_menu_items_of_any_language() {
+        let items = ["Nueva ventana Personal", "Nueva ventana Trabajo"];
+        let items = items.map(String::from).to_vec();
+        let profiles = titled(&["", "Trabajo"]);
+        assert_eq!(still_listed(items.clone(), &profiles), items);
+        assert_eq!(still_listed(items.clone(), &titled(&[""])), items[..1]);
+    }
+
+    #[test]
+    fn keeps_every_item_when_no_profiles_are_known() {
+        let items = vec!["New Work Window".to_string()];
+        assert_eq!(still_listed(items.clone(), &HashMap::new()), items);
     }
 }

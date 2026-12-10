@@ -3,7 +3,7 @@
 
 use crate::{
     choice::{Choice, Picture, Target},
-    safari_memory, safari_menu,
+    safari_memory, safari_menu, safari_profiles,
 };
 use std::{collections::HashMap, path::Path};
 
@@ -14,8 +14,24 @@ const SAFARI_APP: &str = "/Applications/Safari.app";
 /// window. The menu last read is kept in `memory` for when Safari is closed,
 /// and then only the profiles still in `profiles` are offered.
 pub fn choices(profiles: &HashMap<String, Option<String>>, memory: &Path) -> Vec<Choice> {
-    let menu = safari_memory::latest(safari_menu::profile_items(), memory, profiles);
+    let menu = offered_menu(safari_menu::profile_items(), memory, profiles);
     choices_for(menu.as_deref(), profiles)
+}
+
+/// The menu read `live`, or else the one remembered in `memory` less the
+/// profiles gone from `profiles`: a live read is the truth.
+fn offered_menu(
+    live: Option<Vec<String>>,
+    memory: &Path,
+    profiles: &HashMap<String, Option<String>>,
+) -> Option<Vec<String>> {
+    let remembered = live.is_none();
+    let menu = safari_memory::latest(live, memory)?;
+    Some(if remembered {
+        safari_profiles::still_listed(menu, profiles)
+    } else {
+        menu
+    })
 }
 
 /// The choices for the profile menu's `items`. Without a menu ever read,
@@ -184,5 +200,21 @@ mod tests {
         assert_eq!(picture(1, "New Personal Window"), symbol("person.fill"));
         assert_eq!(picture(2, "New Music Window"), symbol("guitars.fill"));
         assert_eq!(picture(3, "New Side Project Window"), None);
+    }
+
+    #[test]
+    fn drops_remembered_profiles_no_longer_listed_only_when_safari_is_unread() {
+        let dir = std::env::temp_dir().join(format!("doorman-stale-{}", std::process::id()));
+        let memory = dir.join("safari-profiles.json");
+        let items = ["New Personal Window", "New Work Window", "New Music Window"];
+        let items = items.map(String::from).to_vec();
+        let profiles = [("".into(), None), ("Music".into(), None)].into();
+        let live = offered_menu(Some(items.clone()), &memory, &profiles);
+        assert_eq!(live, Some(items.clone()));
+        let closed = offered_menu(None, &memory, &profiles).unwrap();
+        assert_eq!(closed, ["New Personal Window", "New Music Window"]);
+        // The memory itself is left whole.
+        assert_eq!(safari_memory::latest(None, &memory), Some(items));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }
