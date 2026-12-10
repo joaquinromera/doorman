@@ -43,8 +43,15 @@ fn choices_for(
     let Some(items) = items else {
         return vec![plain_choice()];
     };
+    // A profile the remembered menu lacks can still name windows alike.
+    let titles = profiles.keys().map(String::as_str);
+    let names: Vec<_> = items
+        .iter()
+        .map(|i| profile_name(i))
+        .chain(titles)
+        .collect();
     let profile = |(i, item): (usize, &String)| {
-        profile_choice(i + 1, item, window_prefix(item, items), profiles)
+        profile_choice(i + 1, item, window_prefix(item, &names), profiles)
     };
     let mut choices: Vec<_> = items.iter().enumerate().map(profile).collect();
     if choices.is_empty() {
@@ -125,16 +132,18 @@ fn english_name(menu_item: &str) -> Option<&str> {
 
 /// How the names of the profile's windows start, "Work — ", as Safari titles
 /// them. None when that can't single them out: a menu in another language,
-/// or another profile in `menu` whose windows' names could start the same.
+/// or another profile among `names` whose windows' names could start the
+/// same.
 // shortcut: other languages never reuse a window; learn their menu wording
 // if people ask.
-fn window_prefix(menu_item: &str, menu: &[String]) -> Option<String> {
-    let own = format!("{} — ", english_name(menu_item)?);
-    let clashes = |other: &String| {
-        let theirs = format!("{} — ", profile_name(other));
-        other != menu_item && (theirs.starts_with(&own) || own.starts_with(&theirs))
+fn window_prefix(menu_item: &str, names: &[&str]) -> Option<String> {
+    let name = english_name(menu_item)?;
+    let own = format!("{name} — ");
+    let clashes = |other: &&str| {
+        let theirs = format!("{other} — ");
+        *other != name && (theirs.starts_with(&own) || own.starts_with(&theirs))
     };
-    (!menu.iter().any(clashes)).then_some(own)
+    (!names.iter().any(clashes)).then_some(own)
 }
 
 #[cfg(test)]
@@ -178,17 +187,27 @@ mod tests {
 
     #[test]
     fn names_windows_only_of_profiles_it_can_tell_apart() {
-        let menu = [
-            "New Work Window",
-            "New Work — Old Window",
-            "New Workshop Window",
-        ];
-        let menu = menu.map(String::from);
-        let prefix = |item| window_prefix(item, &menu);
+        let names = ["Work", "Work — Old", "Workshop"];
+        let prefix = |item| window_prefix(item, &names);
         assert_eq!(prefix("New Work Window"), None);
         assert_eq!(prefix("New Work — Old Window"), None);
         assert_eq!(prefix("New Workshop Window"), Some("Workshop — ".into()));
         assert_eq!(window_prefix("Nueva ventana Trabajo", &[]), None);
+    }
+
+    #[test]
+    fn names_no_windows_alike_with_a_profile_only_the_database_lists() {
+        let menu = ["New Personal Window", "New Work — Old Window"].map(String::from);
+        let profiles = [
+            ("Work — Old".into(), None),
+            ("Work — Old — New".into(), None),
+        ];
+        let choices = choices_for(Some(&menu), &profiles.into());
+        let target = Target::SafariProfile {
+            item: "New Work — Old Window".into(),
+            window_prefix: None,
+        };
+        assert_eq!(choices[1].target, target);
     }
 
     #[test]
