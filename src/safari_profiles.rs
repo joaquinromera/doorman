@@ -54,8 +54,8 @@ pub fn symbol_name(plist: &[u8]) -> Option<String> {
 
 /// The menu `items` whose profile is among `profiles`, by title, or all of
 /// them when no profiles are known. The default profile, first in the menu,
-/// has no title: it is kept while another profile is, since Safari drops
-/// the whole submenu with the last one.
+/// has no title: it is kept while another profile exists, since Safari
+/// drops the whole submenu with the last one.
 // shortcut: a title found anywhere in an item keeps it, so a removed "Side
 // Project" stays while "Side" exists; match whole names if menu wording is
 // ever known in every language.
@@ -63,15 +63,12 @@ pub fn still_listed(items: Vec<String>, profiles: &HashMap<String, Option<String
     if profiles.is_empty() {
         return items;
     }
-    let named = |item: &str| {
-        let mut titles = profiles.keys().filter(|title| !title.is_empty());
-        titles.any(|title| item.contains(title.as_str()))
-    };
-    let listed = |(i, item): &(usize, String)| *i == 0 || named(item);
+    let titles = || profiles.keys().filter(|title| !title.is_empty());
+    let named = |item: &str| titles().any(|title| item.contains(title.as_str()));
+    let default = titles().next().is_some();
+    let listed = |(i, item): &(usize, String)| (*i == 0 && default) || named(item);
     let kept = items.into_iter().enumerate().filter(listed);
-    let kept: Vec<_> = kept.map(|(_, item)| item).collect();
-    // The default alone is no menu at all.
-    if kept.len() < 2 { vec![] } else { kept }
+    kept.map(|(_, item)| item).collect()
 }
 
 #[cfg(test)]
@@ -138,7 +135,9 @@ mod tests {
     fn drops_the_default_profile_with_the_last_other_one() {
         let items = ["New Personal Window", "New Work Window"];
         let items = items.map(String::from).to_vec();
-        assert!(still_listed(items, &titled(&["", "Music"])).is_empty());
+        let renamed = still_listed(items.clone(), &titled(&["", "Music"]));
+        assert_eq!(renamed, items[..1]);
+        assert!(still_listed(items, &titled(&[""])).is_empty());
     }
 
     #[test]
