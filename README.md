@@ -138,8 +138,9 @@ prints each startup step, then median, p90 and worst click to panel; it
 fails when the median passes `--budget-ms`, 300 by default. Each run pops
 the panel up and takes keyboard focus for a moment.
 
-CI also times picking Chrome until it asks for the page, headless, and fails
-past 3 s: `cargo test --release --test open_latency -- --ignored`. Safari,
+CI runs `tests/latency.rs` in release, apart from coverage, which would slow
+it down. It also times picking Chrome until it asks for the page, headless,
+and fails past 3 s: `cargo test --release --test open_latency -- --ignored`. Safari,
 and whether a window comes forward, have to be checked by hand, with your
 terminal's secure keyboard entry on.
 
