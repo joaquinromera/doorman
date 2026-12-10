@@ -14,21 +14,27 @@ on run argv
     set {wanted, itemName, windowPrefix, pageAddress} to argv
     try
         openLink(wanted, itemName, windowPrefix, pageAddress)
-    on error errorMessage
+    on error errorMessage number errorNumber
         -- Doorman has quit by now, so this is the last chance to show it.
-        tellFailure(wanted, pageAddress, errorMessage)
+        recoverFromFailure(wanted, pageAddress, errorMessage, errorNumber)
     end try
 end run
 
--- A private link must never reach a normal window, so it only gets told.
-on tellFailure(wanted, pageAddress, errorMessage)
+-- A private link must never reach a normal window, so it only gets told,
+-- and by number: the message can carry the private address.
+on recoverFromFailure(wanted, pageAddress, errorMessage, errorNumber)
     if wanted is "private" then
-        display notification errorMessage with title "Doorman: no private window for the link"
-    else
-        do shell script "/usr/bin/open -b com.apple.Safari " & quoted form of pageAddress
-        display notification errorMessage with title "Doorman: opened outside the profile"
+        display notification "Error " & errorNumber with title "Doorman: no private window for the link"
+        return
     end if
-end tellFailure
+    try
+        do shell script "/usr/bin/open -b com.apple.Safari " & quoted form of pageAddress
+        set heading to "Doorman: opened outside the profile"
+    on error
+        set heading to "Doorman: could not open the link"
+    end try
+    display notification errorMessage with title heading
+end recoverFromFailure
 
 on openLink(wanted, itemName, windowPrefix, pageAddress)
     set wasRunning to application "Safari" is running
@@ -241,6 +247,14 @@ mod tests {
     #[test]
     fn brings_safari_forward_without_waiting_on_activate() {
         assert!(!OPEN_LINK.contains("to activate"));
+    }
+
+    #[test]
+    fn never_opens_a_failed_private_link_nor_shows_its_message() {
+        let recovery = OPEN_LINK.split("on recoverFromFailure").nth(1).unwrap();
+        let private = recovery.split("end if").next().unwrap();
+        assert!(private.contains("display notification"));
+        assert!(!private.contains("open ") && !private.contains("errorMessage with"));
     }
 
     #[test]
