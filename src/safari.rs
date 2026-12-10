@@ -3,28 +3,55 @@
 
 use crate::{
     choice::{Choice, Picture, Target},
-    safari_memory, safari_menu,
+    safari_memory, safari_menu, safari_profiles,
 };
 use std::{collections::HashMap, path::Path};
 
 const SAFARI_APP: &str = "/Applications/Safari.app";
 
-/// One choice per Safari profile, showing its symbol from `symbols` (by
-/// profile title), or a plain Safari choice without profiles, then a private
-/// window. The menu last read is kept in `memory` for when Safari is closed.
-pub fn choices(symbols: &HashMap<String, String>, memory: &Path) -> Vec<Choice> {
-    let menu = safari_memory::latest(safari_menu::profile_items(), memory);
-    choices_for(menu.as_deref(), symbols)
+/// One choice per Safari profile, showing its symbol from `profiles` (by
+/// title), or a plain Safari choice without profiles, then a private
+/// window. The menu last read is kept in `memory` for when Safari is closed,
+/// and then only the profiles still in `profiles` are offered.
+pub fn choices(profiles: &HashMap<String, Option<String>>, memory: &Path) -> Vec<Choice> {
+    let menu = offered_menu(safari_menu::profile_items(), memory, profiles);
+    choices_for(menu.as_deref(), profiles)
+}
+
+/// The menu read `live`, or else the one remembered in `memory` less the
+/// profiles gone from `profiles`: a live read is the truth.
+fn offered_menu(
+    live: Option<Vec<String>>,
+    memory: &Path,
+    profiles: &HashMap<String, Option<String>>,
+) -> Option<Vec<String>> {
+    let remembered = live.is_none();
+    let menu = safari_memory::latest(live, memory)?;
+    Some(if remembered {
+        safari_profiles::still_listed(menu, profiles)
+    } else {
+        menu
+    })
 }
 
 /// The choices for the profile menu's `items`. Without a menu ever read,
 /// only plain Safari: a private window needs the same permission to click.
-fn choices_for(items: Option<&[String]>, symbols: &HashMap<String, String>) -> Vec<Choice> {
+fn choices_for(
+    items: Option<&[String]>,
+    profiles: &HashMap<String, Option<String>>,
+) -> Vec<Choice> {
     let Some(items) = items else {
         return vec![plain_choice()];
     };
+    // A profile the remembered menu lacks can still name windows alike.
+    let titles = profiles.keys().map(String::as_str);
+    let names: Vec<_> = items
+        .iter()
+        .map(|i| profile_name(i))
+        .chain(titles)
+        .collect();
     let profile = |(i, item): (usize, &String)| {
-        profile_choice(i + 1, item, window_prefix(item, items), symbols)
+        profile_choice(i + 1, item, window_prefix(item, &names), profiles)
     };
     let mut choices: Vec<_> = items.iter().enumerate().map(profile).collect();
     if choices.is_empty() {
@@ -64,10 +91,10 @@ fn profile_choice(
     index: usize,
     menu_item: &str,
     window_prefix: Option<String>,
-    symbols: &HashMap<String, String>,
+    profiles: &HashMap<String, Option<String>>,
 ) -> Choice {
     let name = profile_name(menu_item);
-    let symbol = symbol_of(index, name, symbols).cloned();
+    let symbol = symbol_of(index, name, profiles).cloned();
     Choice {
         browser: "Safari".into(),
         profile: Some(name.into()),
@@ -86,10 +113,10 @@ fn profile_choice(
 fn symbol_of<'a>(
     index: usize,
     name: &str,
-    symbols: &'a HashMap<String, String>,
+    profiles: &'a HashMap<String, Option<String>>,
 ) -> Option<&'a String> {
-    let default = || symbols.get("").filter(|_| index == 1);
-    symbols.get(name).or_else(default)
+    let default = || profiles.get("").filter(|_| index == 1);
+    profiles.get(name).or_else(default)?.as_ref()
 }
 
 /// "New Work Window" becomes "Work"; other titles, such as other languages,
@@ -105,16 +132,18 @@ fn english_name(menu_item: &str) -> Option<&str> {
 
 /// How the names of the profile's windows start, "Work — ", as Safari titles
 /// them. None when that can't single them out: a menu in another language,
-/// or another profile in `menu` whose windows' names could start the same.
+/// or another profile among `names` whose windows' names could start the
+/// same.
 // shortcut: other languages never reuse a window; learn their menu wording
 // if people ask.
-fn window_prefix(menu_item: &str, menu: &[String]) -> Option<String> {
-    let own = format!("{} — ", english_name(menu_item)?);
-    let clashes = |other: &String| {
-        let theirs = format!("{} — ", profile_name(other));
-        other != menu_item && (theirs.starts_with(&own) || own.starts_with(&theirs))
+fn window_prefix(menu_item: &str, names: &[&str]) -> Option<String> {
+    let name = english_name(menu_item)?;
+    let own = format!("{name} — ");
+    let clashes = |other: &&str| {
+        let theirs = format!("{other} — ");
+        *other != name && (theirs.starts_with(&own) || own.starts_with(&theirs))
     };
-    (!menu.iter().any(clashes)).then_some(own)
+    (!names.iter().any(clashes)).then_some(own)
 }
 
 #[cfg(test)]
@@ -158,13 +187,8 @@ mod tests {
 
     #[test]
     fn names_windows_only_of_profiles_it_can_tell_apart() {
-        let menu = [
-            "New Work Window",
-            "New Work — Old Window",
-            "New Workshop Window",
-        ];
-        let menu = menu.map(String::from);
-        let prefix = |item| window_prefix(item, &menu);
+        let names = ["Work", "Work — Old", "Workshop"];
+        let prefix = |item| window_prefix(item, &names);
         assert_eq!(prefix("New Work Window"), None);
         assert_eq!(prefix("New Work — Old Window"), None);
         assert_eq!(prefix("New Workshop Window"), Some("Workshop — ".into()));
@@ -172,13 +196,44 @@ mod tests {
     }
 
     #[test]
+    fn names_no_windows_alike_with_a_profile_only_the_database_lists() {
+        let menu = ["New Personal Window", "New Work — Old Window"].map(String::from);
+        let profiles = [
+            ("Work — Old".into(), None),
+            ("Work — Old — New".into(), None),
+        ];
+        let choices = choices_for(Some(&menu), &profiles.into());
+        let target = Target::SafariProfile {
+            item: "New Work — Old Window".into(),
+            window_prefix: None,
+        };
+        assert_eq!(choices[1].target, target);
+    }
+
+    #[test]
     fn shows_each_profile_symbol_and_the_untitled_one_on_the_default_profile() {
-        let symbols = [("", "person.fill"), ("Music", "guitars.fill")];
-        let symbols = symbols.map(|(t, s)| (t.into(), s.into())).into();
-        let picture = |index, item| profile_choice(index, item, None, &symbols).picture;
+        let profiles = [("", "person.fill"), ("Music", "guitars.fill")];
+        let profiles = profiles.map(|(t, s)| (t.into(), Some(s.into()))).into();
+        let picture = |index, item| profile_choice(index, item, None, &profiles).picture;
         let symbol = |name: &str| Some(Picture::Symbol(name.into()));
         assert_eq!(picture(1, "New Personal Window"), symbol("person.fill"));
         assert_eq!(picture(2, "New Music Window"), symbol("guitars.fill"));
         assert_eq!(picture(3, "New Side Project Window"), None);
+    }
+
+    #[test]
+    fn drops_remembered_profiles_no_longer_listed_only_when_safari_is_unread() {
+        let dir = std::env::temp_dir().join(format!("doorman-stale-{}", std::process::id()));
+        let memory = dir.join("safari-profiles.json");
+        let items = ["New Personal Window", "New Work Window", "New Music Window"];
+        let items = items.map(String::from).to_vec();
+        let profiles = [("".into(), None), ("Music".into(), None)].into();
+        let live = offered_menu(Some(items.clone()), &memory, &profiles);
+        assert_eq!(live, Some(items.clone()));
+        let closed = offered_menu(None, &memory, &profiles).unwrap();
+        assert_eq!(closed, ["New Personal Window", "New Music Window"]);
+        // The memory itself is left whole.
+        assert_eq!(safari_memory::latest(None, &memory), Some(items));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }
