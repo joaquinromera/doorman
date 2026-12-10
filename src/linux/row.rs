@@ -14,7 +14,21 @@ pub fn choice_row(choice: &Choice, shortcut: Option<usize>) -> gtk::Box {
     if let Some(number) = shortcut {
         row.append(&label(&format!("Ctrl+{number}"), "hint"));
     }
+    row.append(&handle());
     row
+}
+
+/// Where the row is grabbed to drag it. A click on it must not open the row.
+fn handle() -> gtk::Image {
+    let handle = gtk::Image::from_icon_name("list-drag-handle-symbolic");
+    handle.add_css_class("handle");
+    handle.set_tooltip_text(Some("Drag to reorder"));
+    let click = gtk::GestureClick::new();
+    click.connect_released(|click, _, _, _| {
+        click.set_state(gtk::EventSequenceState::Claimed);
+    });
+    handle.add_controller(click);
+    handle
 }
 
 fn titles(choice: &Choice) -> gtk::Box {
@@ -54,6 +68,7 @@ mod tests {
     fn shows_the_profile_over_its_browser_with_the_shortcut() {
         let row = choice_row(&choice("Work", None), Some(2));
         assert_eq!(texts(row.upcast_ref()), ["Work", "Chrome", "Ctrl+2"]);
+        assert!(row.last_child().unwrap().has_css_class("handle"));
     }
 
     #[gtk::test]
@@ -61,5 +76,15 @@ mod tests {
         let mut plain = choice("unused", None);
         plain.profile = None;
         assert_eq!(texts(choice_row(&plain, None).upcast_ref()), ["Chrome"]);
+    }
+
+    // shortcut: GTK 4 can't send a real press from a test, so this only runs
+    // the claim; that a click on the handle opens nothing is tried by hand.
+    #[gtk::test]
+    fn claiming_a_click_on_the_handle_runs() {
+        let handle = handle();
+        let click = handle.observe_controllers().item(0).unwrap();
+        let click = click.downcast::<gtk::GestureClick>().unwrap();
+        click.emit_by_name::<()>("released", &[&1i32, &0f64, &0f64]);
     }
 }

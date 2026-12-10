@@ -64,6 +64,8 @@ fn profile_choice(browser: &str, app: &str, picture: Picture, profile: Profile) 
         app: app.into(),
         picture: Some(picture),
         target: platform::target(app, &[&profile_flag(&profile.dir)]),
+        // By folder: names can repeat, and change.
+        id: format!("{browser} profile {}", profile.dir),
     }
 }
 
@@ -82,6 +84,7 @@ fn window_choice(browser: &str, app: &str, title: &str, flags: &[&str]) -> Choic
         app: app.into(),
         picture: Some(Picture::Initial(None)),
         target: platform::target(app, flags),
+        id: format!("{browser} window {title}"),
     }
 }
 

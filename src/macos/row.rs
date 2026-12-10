@@ -5,13 +5,17 @@ use super::{avatar, panel};
 use doorman::choice::Choice;
 use objc2::{MainThreadMarker, rc::Retained};
 use objc2_app_kit::{
-    NSBox, NSBoxType, NSColor, NSFont, NSLayoutAttribute, NSStackView, NSStackViewGravity,
-    NSTextField, NSTitlePosition, NSUserInterfaceLayoutOrientation, NSView,
+    NSBox, NSBoxType, NSColor, NSFont, NSImage, NSImageView, NSLayoutAttribute, NSStackView,
+    NSStackViewGravity, NSTextField, NSTitlePosition, NSUserInterfaceLayoutOrientation, NSView,
 };
-use objc2_foundation::{NSEdgeInsets, NSSize, NSString};
+use objc2_foundation::{NSEdgeInsets, NSPoint, NSSize, NSString};
 
 const HEIGHT: f64 = 56.0;
 const INSET: f64 = 12.0;
+/// Marks a row's handle, to find it among the row's views.
+const HANDLE_TAG: isize = 0x68616e64;
+/// The handle's size, roomier than its symbol to make it easy to grab.
+const HANDLE_SIZE: NSSize = NSSize::new(28.0, 40.0);
 
 /// A row for `choice`, not highlighted, showing its ⌘ shortcut if it has one.
 pub fn choice_row(
@@ -40,9 +44,32 @@ pub fn choice_row(
         );
         content.addView_inGravity(&hint, NSStackViewGravity::Trailing);
     }
+    if let Some(handle) = handle(mtm) {
+        content.addView_inGravity(&handle, NSStackViewGravity::Trailing);
+    }
     let row = rounded_box(&content, mtm);
     fix_size(&row, panel::WIDTH - 2.0 * INSET, HEIGHT);
     row
+}
+
+/// Whether `point`, in `view`'s coordinates, is on `row`'s handle.
+pub fn is_on_handle(row: &NSView, point: NSPoint, view: &NSView) -> bool {
+    let Some(handle) = row.viewWithTag(HANDLE_TAG) else {
+        return false;
+    };
+    let point = handle.convertPoint_fromView(point, Some(view));
+    handle.mouse_inRect(point, handle.bounds())
+}
+
+fn handle(mtm: MainThreadMarker) -> Option<Retained<NSImageView>> {
+    let name = NSString::from_str("line.3.horizontal");
+    let label = NSString::from_str("Drag to reorder");
+    let symbol = NSImage::imageWithSystemSymbolName_accessibilityDescription(&name, Some(&label))?;
+    let handle = NSImageView::imageViewWithImage(&symbol, mtm);
+    handle.setContentTintColor(Some(&NSColor::tertiaryLabelColor()));
+    handle.setTag(HANDLE_TAG);
+    fix_size(&handle, HANDLE_SIZE.width, HANDLE_SIZE.height);
+    Some(handle)
 }
 
 /// Show `row` as the one Return would open, like Spotlight's grey pill.

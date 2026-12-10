@@ -15,6 +15,7 @@ pub fn choice(title: &str, picture: Option<Picture>) -> Choice {
         app: "/usr/bin/google-chrome-stable".into(),
         picture,
         target: Target::Run { program, args },
+        id: format!("Chrome profile {title}"),
     }
 }
 

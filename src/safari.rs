@@ -41,6 +41,7 @@ fn private_choice() -> Choice {
         app: SAFARI_APP.into(),
         picture: Some(Picture::Initial(None)),
         target: Target::SafariPrivate,
+        id: "Safari window Private".into(),
     }
 }
 
@@ -55,6 +56,7 @@ fn plain_choice() -> Choice {
             program: "/usr/bin/open".into(),
             args,
         },
+        id: "Safari".into(),
     }
 }
 
@@ -75,6 +77,7 @@ fn profile_choice(
             item: menu_item.into(),
             window_prefix,
         },
+        id: format!("Safari profile {name}"),
     }
 }
 

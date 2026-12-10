@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Drag rows by their handle to reorder browsers and profiles.
+
 ### Changed
 
 - A Safari profile link opens as a tab in that profile's open window.

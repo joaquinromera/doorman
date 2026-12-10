@@ -6,6 +6,7 @@ which browser, and which profile, Safari profiles included.
 A Spotlight-like panel pops up. Type to filter, move with the arrow keys,
 open with Return or a click. ⌘1 to ⌘9 (Ctrl on Linux) open a row by its
 position. Escape opens nothing, and so does a click elsewhere on macOS.
+Drag a row by its handle to reorder; the order is remembered.
 
 macOS 26 or later, or Linux with GTK 4.12 or later; Windows and more are
 in [ROADMAP.md](ROADMAP.md).
@@ -153,11 +154,13 @@ be tested; the macOS panel and Safari's menu are not measured.
 
 ## Privacy
 
-Links never leave your computer. Doorman keeps one file of its own on
-macOS, the names in Safari's profile menu, in `~/Library/Application
-Support/Doorman/`. Doorman reads each browser's profile list and pictures,
-and from Safari's tabs database only the profile rows, then hands the link
-to the browser you pick, nothing else.
+Links never leave your computer. Doorman keeps the order you drag the rows
+into and, on macOS, the names in Safari's profile menu, in
+`~/Library/Application Support/Doorman/` on macOS, and on Linux in
+`$XDG_CONFIG_HOME/doorman/`, which is `~/.config/doorman/` unless set.
+Doorman reads each browser's profile list and pictures, and from Safari's
+tabs database only the profile rows, then hands the link to the browser you
+pick, nothing else.
 
 On macOS the panel asks the system to keep it out of screen capture.
 Sharing the whole screen in Google Meet on Safari leaves it out. Developers report that apps
