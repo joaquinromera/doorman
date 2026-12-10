@@ -12,6 +12,7 @@ const DISCOVERY_BUDGET: Duration = Duration::from_millis(30);
 #[test]
 fn discovery_finishes_within_its_budget() {
     let median = median_of(15, || drop(all_choices()));
+    println!("discovery median: {median:?}");
     assert!(
         median < DISCOVERY_BUDGET,
         "discovery took {median:?}, budget {DISCOVERY_BUDGET:?}"

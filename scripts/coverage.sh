@@ -1,7 +1,7 @@
 #!/bin/sh
 # Run the tests and fail when a line goes untested. Needs cargo-llvm-cov.
-# tests/latency.rs is left out: its budgets are for uninstrumented builds on a
-# real machine.
+# tests/latency.rs is left out: its budgets are for uninstrumented builds, so
+# CI runs it on its own in release.
 set -eu
 cd "$(dirname "$0")/.."
 report=target/coverage.lcov
