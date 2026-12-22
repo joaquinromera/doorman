@@ -1,0 +1,7 @@
+date,commit,system,step,times,bytes
+2026-12-22T23:13:55Z,9fa5ff7c03166fb5c047e1bf805d96d0d74ae9e9,Linux,finding 20 profiles,862,77491
+2026-12-22T23:13:55Z,9fa5ff7c03166fb5c047e1bf805d96d0d74ae9e9,Linux,looking through 100 rules,1513,125221
+2026-12-22T23:13:55Z,9fa5ff7c03166fb5c047e1bf805d96d0d74ae9e9,Windows,finding 20 profiles,908,103317
+2026-12-22T23:13:55Z,9fa5ff7c03166fb5c047e1bf805d96d0d74ae9e9,Windows,looking through 100 rules,1514,125379
+2026-12-22T23:13:55Z,9fa5ff7c03166fb5c047e1bf805d96d0d74ae9e9,macOS,finding 20 profiles,950,100926
+2026-12-22T23:13:55Z,9fa5ff7c03166fb5c047e1bf805d96d0d74ae9e9,macOS,looking through 100 rules,1513,125221
