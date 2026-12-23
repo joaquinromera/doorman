@@ -47,3 +47,9 @@ date,commit,system,step,times,bytes,compiler
 2026-12-23T22:05:49Z,c081d0603e68418294fac612aab258230aa35fcc,Windows,looking through 100 rules,1514,125391,1.100.1
 2026-12-23T22:05:49Z,c081d0603e68418294fac612aab258230aa35fcc,macOS,finding 20 profiles,760,86258,1.100.1
 2026-12-23T22:05:49Z,c081d0603e68418294fac612aab258230aa35fcc,macOS,looking through 100 rules,1513,125221,1.100.1
+2026-12-23T22:42:21Z,e2a4cc6ab8d2f1c41cbb7bb162dd25baf98f7028,Linux,finding 20 profiles,672,61683,1.100.1
+2026-12-23T22:42:21Z,e2a4cc6ab8d2f1c41cbb7bb162dd25baf98f7028,Linux,looking through 100 rules,1513,125221,1.100.1
+2026-12-23T22:42:21Z,e2a4cc6ab8d2f1c41cbb7bb162dd25baf98f7028,Windows,finding 20 profiles,698,83241,1.100.1
+2026-12-23T22:42:21Z,e2a4cc6ab8d2f1c41cbb7bb162dd25baf98f7028,Windows,looking through 100 rules,1514,125391,1.100.1
+2026-12-23T22:42:21Z,e2a4cc6ab8d2f1c41cbb7bb162dd25baf98f7028,macOS,finding 20 profiles,760,86258,1.100.1
+2026-12-23T22:42:21Z,e2a4cc6ab8d2f1c41cbb7bb162dd25baf98f7028,macOS,looking through 100 rules,1513,125221,1.100.1
