@@ -15,18 +15,29 @@ impl Reorder for Picker {
 
     fn move_row(&self, from: usize, to: usize) {
         order::move_choice(&mut self.ivars().choices.borrow_mut(), from, to);
-        // Only the choices between the two have moved. With many rows, making
-        // all of them again at each step of a drag is slow enough to feel.
-        let (rows, choices) = (&self.ivars().rows, self.ivars().choices.borrow());
-        for position in rows.positions_of(from.min(to), from.max(to)) {
-            let choice = rows.choice_at(position).expect("a row there");
-            rows.replace_at(position, self.clickable_row(&choices[choice], position));
-        }
+        self.show_moved_rows(from.min(to), from.max(to));
         // The next step of the drag needs to know where the rows are now.
         self.ivars().views.rows.layoutSubtreeIfNeeded();
     }
 
     fn keep_order(&self) {
         doorman::save_order(&self.ivars().choices.borrow());
+    }
+}
+
+impl Picker {
+    /// Make the rows of the choices from `first` to `last` again, those that
+    /// match the search, after they changed places among themselves. With many
+    /// rows, making all of them at each step of a drag is slow enough to feel.
+    fn show_moved_rows(&self, first: usize, last: usize) {
+        let state = self.ivars();
+        let query = state.views.search.stringValue().to_string();
+        let choices = state.choices.borrow();
+        let matching = (first..=last).filter(|&i| choices[i].matches(&query));
+        // As many match as before, so they take up the same positions.
+        for (position, i) in state.rows.positions_of(first, last).zip(matching) {
+            let row = self.clickable_row(&choices[i], position);
+            state.rows.replace_at(position, row, i);
+        }
     }
 }

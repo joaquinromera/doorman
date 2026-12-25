@@ -47,15 +47,15 @@ impl Rows {
         start..shown.partition_point(|(_, choice)| *choice <= last)
     }
 
-    /// Put `row` on screen in place of the one at `position`, which opened the
-    /// same choice by its index.
-    pub fn replace_at(&self, position: usize, row: Retained<NSBox>) {
-        let old = &mut self.shown.borrow_mut()[position].0;
-        old.removeFromSuperview();
+    /// Put `row`, which opens `choice`, on screen in place of the one at
+    /// `position`.
+    pub fn replace_at(&self, position: usize, row: Retained<NSBox>, choice: usize) {
         self.stack
             .insertArrangedSubview_atIndex(&row, position as isize);
         row::set_highlighted(&row, position == self.highlighted.get());
-        *old = row;
+        let shown = &mut self.shown.borrow_mut()[position];
+        let (old, _) = std::mem::replace(shown, (row, choice));
+        old.removeFromSuperview();
     }
 
     /// Move the highlight one row down or up, staying within the rows, and
@@ -87,11 +87,16 @@ impl Rows {
         found.map(|(_, choice)| *choice)
     }
 
-    /// The choice of the row that shows at height `y` in the stack, or of the
-    /// first or last one that shows when `y` is beyond it.
+    /// The choice of the row nearest to height `y` in the stack, of those that
+    /// show.
     pub fn choice_nearest(&self, y: f64) -> Option<usize> {
-        let nearest = within(y, &extent(self.stack.visibleRect()));
-        self.row_under(nearest).map(|(_, choice)| choice)
+        let y = within(y, &extent(self.stack.visibleRect()));
+        let shown = self.shown.borrow();
+        let away = |row: &NSBox| (within(y, &extent(row.frame())) - y).abs();
+        let nearest = shown
+            .iter()
+            .min_by(|(one, _), (other, _)| away(one).total_cmp(&away(other)));
+        nearest.map(|(_, choice)| *choice)
     }
 
     /// The row that shows at height `y` in the stack, with the choice it opens.
