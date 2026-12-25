@@ -153,6 +153,7 @@ mod ctrl_0;
 mod dragged_row;
 mod empty_list;
 mod failed_row;
+mod long_names;
 mod lost_keyboard;
 mod many_rows;
 mod ten_rows;

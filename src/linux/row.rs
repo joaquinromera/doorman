@@ -40,9 +40,9 @@ fn titles(choice: &Choice) -> gtk::Box {
     let titles = gtk::Box::new(gtk::Orientation::Vertical, 1);
     titles.set_valign(gtk::Align::Center);
     titles.set_hexpand(true);
-    titles.append(&label(choice.title(), "title"));
+    titles.append(&filling_label(choice.title(), "title"));
     if !choice.subtitle().is_empty() {
-        titles.append(&label(choice.subtitle(), "subtitle"));
+        titles.append(&filling_label(choice.subtitle(), "subtitle"));
     }
     titles
 }
@@ -52,8 +52,18 @@ fn titles(choice: &Choice) -> gtk::Box {
 fn failure_line(reason: &str) -> gtk::Box {
     let line = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     line.append(&gtk::Image::from_icon_name("dialog-warning-symbolic"));
-    line.append(&label(&format!("Could not open: {reason}"), "failure"));
+    let words = format!("Could not open: {reason}");
+    line.append(&filling_label(&words, "failure"));
     line
+}
+
+/// A label that takes the width there is and cuts longer text short, where
+/// `label` asks for the width of all its text and would widen the picker.
+fn filling_label(text: &str, class: &str) -> gtk::Label {
+    let label = label(text, class);
+    label.set_max_width_chars(1);
+    label.set_hexpand(true);
+    label
 }
 
 fn label(text: &str, class: &str) -> gtk::Label {
