@@ -18,5 +18,24 @@ pub fn write_rules(scratch: &Scratch) -> PathBuf {
 }
 
 pub fn look_for_a_rule(file: &Path) {
-    assert!(open_by_rule(file, "https://example.com", None, &[]).is_none());
+    assert!(open_by_rule(file, "https://example.com", None, &[]).opened_nothing());
+}
+
+/// What `open_by_rule` answers with. The steps are also built against the
+/// last release, to compare the counts, and up to v0.3.0 it said only whether
+/// a rule opened the link; now it gives the row.
+trait Answer {
+    fn opened_nothing(&self) -> bool;
+}
+
+impl Answer for bool {
+    fn opened_nothing(&self) -> bool {
+        !self
+    }
+}
+
+impl<T> Answer for Option<T> {
+    fn opened_nothing(&self) -> bool {
+        self.is_none()
+    }
 }
