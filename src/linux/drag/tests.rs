@@ -1,7 +1,10 @@
 //! Tests for dragging a row by its handle.
 
 use super::*;
-use crate::linux::testing::wait_for_layout;
+use crate::linux::{
+    scrolled_rows::scrolled,
+    testing::{row_as_tall_as, wait_for_layout, wait_until},
+};
 use std::{cell::Cell, rc::Rc};
 
 /// Two rows on screen, laid out, each a title then a handle. They are set
@@ -110,4 +113,51 @@ fn reports_where_a_row_was_dropped() {
     assert!(drop(0u32.to_value(), second_row_y(&list)));
     assert_eq!(dropped.get(), Some((0, 1)));
     window.destroy();
+}
+
+/// Twenty rows of 50 pixels on screen, in room for four.
+fn shown_scrolling_list() -> (gtk::Window, gtk::ListBox) {
+    let list = gtk::ListBox::new();
+    (0..20).for_each(|_| list.append(&row_as_tall_as(50)));
+    let rows = scrolled(&list);
+    rows.set_max_content_height(200);
+    let window = gtk::Window::builder().child(&rows).build();
+    window.present();
+    wait_for_layout(&list);
+    (window, list)
+}
+
+/// Hold a drag at the bottom of the rows that show until they scroll, `end`
+/// it, and check that they then stay where they are.
+fn scrolls_until(end: impl Fn(&gtk::DropTarget)) {
+    let (window, list) = shown_scrolling_list();
+    let target = target(&list, |_, _| {});
+    let scroll = list.adjustment().unwrap();
+    let args: [&dyn ToValue; 2] = [&0f64, &199f64];
+    target.emit_by_name::<gdk::DragAction>("motion", &args);
+    let lit = |index| {
+        let row = list.row_at_index(index).unwrap();
+        row.state_flags().contains(gtk::StateFlags::DROP_ACTIVE)
+    };
+    assert!(lit(3));
+    wait_until("the row that comes under it is lit", || lit(5));
+    end(&target);
+    let (stopped_at, frames) = (scroll.value(), Rc::new(Cell::new(0)));
+    let counted = frames.clone();
+    list.add_tick_callback(move |_, _| {
+        counted.set(counted.get() + 1);
+        glib::ControlFlow::Continue
+    });
+    wait_until("frames pass", || frames.get() > 5);
+    assert_eq!(scroll.value(), stopped_at);
+    window.destroy();
+}
+
+#[gtk::test]
+fn scrolls_under_a_drag_held_at_the_edge_until_it_leaves_or_drops() {
+    scrolls_until(|target| target.emit_by_name::<()>("leave", &[]));
+    scrolls_until(|target| {
+        let args: [&dyn ToValue; 3] = [&glib::BoxedValue(0u32.to_value()), &0.0, &1.0];
+        target.emit_by_name::<bool>("drop", &args);
+    });
 }

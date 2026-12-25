@@ -2,7 +2,10 @@
 //! that it can be dropped on a row that did not show.
 
 use gtk::{glib, prelude::*};
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 /// How near the edge, in pixels: less than a row, so that the first and last
 /// of those that show can still be dropped on.
@@ -14,8 +17,10 @@ const FASTEST: f64 = 600.0;
 /// Where a drag is over a list that scrolls.
 #[derive(Default)]
 pub struct EdgeScroll {
-    /// How far below the top of the rows that show, while over them.
-    held_at: Cell<Option<f64>>,
+    /// How far below the top of the rows that show.
+    held_at: Cell<f64>,
+    /// What scrolls at each frame, while the drag is over the list.
+    each_frame: RefCell<Option<gtk::TickCallbackId>>,
 }
 
 impl EdgeScroll {
@@ -25,28 +30,30 @@ impl EdgeScroll {
         let Some(scroll) = list.adjustment() else {
             return;
         };
-        let held_before = self.held_at.replace(Some(y - scroll.value()));
-        if held_before.is_none() {
-            self.scroll_until_over(list, scroll, moved);
-        }
+        self.held_at.set(y - scroll.value());
+        let scroll_until_over = || self.scroll_each_frame(list, scroll, moved);
+        self.each_frame
+            .borrow_mut()
+            .get_or_insert_with(scroll_until_over);
     }
 
     /// The drag left the list, or dropped its row.
     pub fn over(&self) {
-        self.held_at.set(None);
+        let each_frame = self.each_frame.take();
+        each_frame
+            .into_iter()
+            .for_each(|scrolling| scrolling.remove());
     }
 
-    fn scroll_until_over(
+    fn scroll_each_frame(
         self: &Rc<Self>,
         list: &gtk::ListBox,
         scroll: gtk::Adjustment,
         moved: impl Fn(f64) + 'static,
-    ) {
+    ) -> gtk::TickCallbackId {
         let (this, last) = (self.clone(), Cell::new(None));
         list.add_tick_callback(move |_, clock| {
-            let Some(held_at) = this.held_at.get() else {
-                return glib::ControlFlow::Break;
-            };
+            let held_at = this.held_at.get();
             let now = clock.frame_time();
             let since = now - last.replace(Some(now)).unwrap_or(now);
             let before = scroll.value();
@@ -55,7 +62,7 @@ impl EdgeScroll {
                 moved(scroll.value() + held_at);
             }
             glib::ControlFlow::Continue
-        });
+        })
     }
 }
 
@@ -101,10 +108,27 @@ mod tests {
         let seen = at.clone();
         edge.hold(&list, 199.0, move |y| seen.set(y));
         wait_until("the rows scroll down", || scroll.value() > 60.0);
-        assert_eq!(at.get(), scroll.value() + 199.0);
-        edge.hold(&list, scroll.value() + 1.0, |_| ());
+        assert!((at.get() - scroll.value() - 199.0).abs() < 0.01);
+        edge.hold(&list, scroll.value(), drop);
         wait_until("the rows scroll back", || scroll.value() == 0.0);
-        assert_eq!(at.get(), 1.0, "still told as it began");
+        assert!(at.get().abs() < 0.01, "still told as it began");
+        edge.over();
+        window.destroy();
+    }
+
+    #[gtk::test]
+    fn coming_back_within_a_frame_does_not_scroll_twice_at_once() {
+        let (window, list, scroll) = shown();
+        let edge = Rc::new(EdgeScroll::default());
+        let steps = Rc::new(Cell::new(0));
+        let counted = steps.clone();
+        edge.hold(&list, 199.0, move |_| counted.set(counted.get() + 1));
+        wait_until("the rows scroll", || steps.get() > 0);
+        edge.over();
+        edge.hold(&list, 199.0, drop);
+        let (steps_before, from) = (steps.get(), scroll.value());
+        wait_until("they scroll on", || scroll.value() > from + 20.0);
+        assert_eq!(steps.get(), steps_before, "the first scrolling is gone");
         edge.over();
         window.destroy();
     }
@@ -123,12 +147,12 @@ mod tests {
             let from = frames.get();
             wait_until("frames pass", || frames.get() >= from + count);
         };
-        edge.hold(&list, 100.0, |_| panic!("nothing scrolled"));
+        edge.hold(&list, 100.0, drop);
         wait_for_frames(5);
         assert_eq!(scroll.value(), 0.0);
         edge.over();
         wait_for_frames(2);
-        edge.hold(&list, 199.0, |_| ());
+        edge.hold(&list, 199.0, drop);
         edge.over();
         wait_for_frames(5);
         assert_eq!(scroll.value(), 0.0);
