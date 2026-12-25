@@ -4,6 +4,20 @@ Tried on Ubuntu 26.04 with i3 on X11, with browsers installed as packages,
 Snaps and Flatpaks. Other distributions, other desktops and Wayland should
 work but are untested.
 
+On Ubuntu 24.04 or later, or Debian 13, on x86_64, download
+`doorman-linux-x86_64.deb` from the latest release that has it, then:
+
+```sh
+sudo apt install ./doorman-linux-x86_64.deb
+```
+
+That brings the libraries Doorman needs; go on with step 3 below.
+`sudo apt remove doorman` takes it away again. If you installed Doorman with
+the script below before, [remove that one](#remove-it) first, or it goes on
+being used instead of the package.
+
+Anywhere else:
+
 1. **Get it**, one of two ways:
 
    - Prebuilt, for x86_64 with GTK 4.12+ and glibc 2.39+ (Ubuntu 24.04 or
@@ -33,3 +47,12 @@ work but are untested.
 
    To go back, run the same with your browser's entry, such as
    `google-chrome.desktop`.
+
+## Remove it
+
+Make another browser the default first, as above. The package goes with
+`sudo apt remove doorman`. What the script installed is three files:
+
+- `~/.local/bin/doorman`
+- `~/.local/share/applications/io.github.joaquinromera.Doorman.desktop`
+- `~/.local/share/icons/hicolor/scalable/apps/io.github.joaquinromera.Doorman.svg`

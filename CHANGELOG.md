@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Linux: a `.deb` package, for Ubuntu 24.04 or later and Debian 13.
+
 ### Changed
 
 - At most ten rows show and the rest scroll; ⌘0 or Ctrl+0 opens the tenth.

@@ -48,4 +48,4 @@ date, and set that version in `Cargo.toml` and `macos/Info.plist`.
 which changes that line alone, and commit it with the rest, or the release
 stops at its lock file check. Then push a `v` tag such as `v0.2.0`. The
 release takes its notes from that section, and carries the macOS app and a
-Linux build.
+Linux build, as a `.deb` and as a tarball.
