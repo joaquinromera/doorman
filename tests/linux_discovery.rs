@@ -66,6 +66,20 @@ fn lists_a_flatpak_installed_for_everyone_and_the_user_once() {
 }
 
 #[test]
+fn lists_two_versions_of_a_flatpak_apart() {
+    let scratch = Scratch::new("flatpak-beta");
+    let data_dir = ".var/app/com.google.Chrome/config/google-chrome";
+    for (bin, branch) in [("system", "stable"), ("user", "beta")] {
+        let app =
+            install_with_work_profile(&scratch, &format!("{bin}/com.google.Chrome"), data_dir);
+        let script = format!("exec flatpak run --branch={branch} com.google.Chrome \"$@\"");
+        fs::write(app, script).unwrap();
+    }
+    let [system, user, data] = ["system", "user", ".var/app"].map(|dir| scratch.0.join(dir));
+    assert_eq!(chromium::flatpak_choices(&system, &user, &data).len(), 6);
+}
+
+#[test]
 fn finds_snap_browsers_and_their_profiles() {
     let scratch = Scratch::new("snap");
     install_with_work_profile(&scratch, "bin/chromium", "snap/chromium/common/chromium");

@@ -2,7 +2,12 @@
 
 use super::Browser;
 use crate::choice::{Choice, Target};
-use std::{fs::File, io::Read, path::Path, slice};
+use std::{
+    fs::{self, File},
+    io::Read,
+    path::Path,
+    slice,
+};
 
 pub const BROWSERS: &[Browser] = &[
     Browser {
@@ -136,15 +141,22 @@ pub fn choices_installed_as(
 /// The choices of the Flatpak browsers installed for everyone, with commands
 /// in `system`, and of those installed for this user, in `user`. One installed
 /// both ways is the user's: Flatpak starts that one whichever is asked for,
-/// and both share one folder of profiles.
+/// and both share one folder of profiles. Their commands are then the same;
+/// those of a stable and a beta version are not.
 pub fn flatpak_choices(system: &Path, user: &Path, app_data: &Path) -> Vec<Choice> {
     let mut choices = flatpaks_in(system, "flatpak", app_data);
     choices.retain(|choice| {
-        let command = Path::new(&choice.app).file_name();
-        !command.is_some_and(|command| user.join(command).exists())
+        let app = Path::new(&choice.app);
+        let users = app.file_name().map(|command| user.join(command));
+        !users.is_some_and(|users| have_same_text(app, &users))
     });
     choices.extend(flatpaks_in(user, "user flatpak", app_data));
     choices
+}
+
+fn have_same_text(one: &Path, other: &Path) -> bool {
+    let [one, other] = [one, other].map(|file| fs::read(file).ok());
+    one.is_some() && one == other
 }
 
 /// The choices of the Flatpak browsers that have a command in `exports`,
