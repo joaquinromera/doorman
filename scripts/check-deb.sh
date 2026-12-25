@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 entry=io.github.joaquinromera.Doorman.desktop
 as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
 fail() { echo "$1" >&2; exit 1; }
+offered_for() { gio mime "x-scheme-handler/$1" | grep -q "$entry"; }
 if dpkg -s doorman >/dev/null 2>&1; then fail "a doorman package is installed already"; fi
 
 # A check that fails leaves nothing installed either.
@@ -19,11 +20,17 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 as_root apt-get install -y "./target/doorman-linux-$(uname -m).deb"
-gio mime x-scheme-handler/https | grep -q "$entry" || fail "not offered for https links"
+for scheme in http https; do
+    offered_for "$scheme" || fail "not offered for $scheme links"
+done
+# Without %U it would start, but never be given the link.
+grep -qx 'Exec=/usr/bin/doorman %U' "/usr/share/applications/$entry" || fail "would not be given the link"
 # It quits at once when given nothing it can open.
 timeout 30 dbus-run-session -- /usr/bin/doorman "javascript://alert(1)" || fail "does not start"
 
 as_root apt-get remove -y doorman
 if [ -e /usr/bin/doorman ]; then fail "the program is left after removal"; fi
-if gio mime x-scheme-handler/https | grep -q "$entry"; then fail "still offered after removal"; fi
+for scheme in http https; do
+    if offered_for "$scheme"; then fail "still offered for $scheme links after removal"; fi
+done
 echo "The package installs, starts and is removed"
