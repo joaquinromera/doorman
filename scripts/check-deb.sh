@@ -7,7 +7,8 @@ cd "$(dirname "$0")/.."
 entry=io.github.joaquinromera.Doorman.desktop
 as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
 fail() { echo "$1" >&2; exit 1; }
-offered_for() { gio mime "x-scheme-handler/$1" | grep -q "$entry"; }
+# Looks past the user's own entries, which could stand in for the package's.
+offered_for() { XDG_DATA_HOME=/nonexistent gio mime "x-scheme-handler/$1" | grep -q "$entry"; }
 if dpkg -s doorman >/dev/null 2>&1; then fail "a doorman package is installed already"; fi
 
 # A check that fails leaves nothing installed either.
