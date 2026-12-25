@@ -25,15 +25,18 @@ use objc2::{
 };
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate};
 use objc2_foundation::{NSArray, NSNotification, NSObject, NSObjectProtocol, NSURL};
+use question::Question;
 use std::{cell::RefCell, thread::JoinHandle};
 
 mod opening;
+mod question;
 
 #[derive(Default)]
 pub struct Links {
     choices: EarlyChoices,
     queue: RefCell<LinkQueue<Link>>,
     launched: RefCell<Launched>,
+    question: Question,
     /// Kept until the app quits, so none is freed while its panel calls it.
     pickers: RefCell<Vec<Retained<Picker>>>,
 }
@@ -83,17 +86,6 @@ impl Delegate {
         unsafe { msg_send![super(this), init] }
     }
 
-    /// Quits once answered, unless links came meanwhile: their end quits.
-    fn offer_to_be_default_browser(&self) {
-        let delegate = self.retain();
-        let quit_if_done = move |()| {
-            if delegate.ivars().queue.borrow().is_done() {
-                quit::when_idle(delegate.mtm());
-            }
-        };
-        default_browser::offer(quit_if_done, self.mtm());
-    }
-
     /// Queue the links that can be browsed and, unless a picker is up, work
     /// through them.
     fn take_links(&self, urls: impl Iterator<Item = String>, sender: Option<Sender>) {
@@ -112,7 +104,7 @@ impl Delegate {
     }
 
     /// Open the waiting links as the rules say, up to one that needs the
-    /// picker, and show it; `quit` when none is left.
+    /// picker, and show it; `quit` when nothing needs Doorman any more.
     fn work_through_waiting_links(&self, quit: fn(MainThreadMarker)) {
         // Found once: nothing changes between links opened back to back.
         let mut found = None;
@@ -126,10 +118,8 @@ impl Delegate {
             }
             found = Some(choices);
         }
-        // One still on its way may need the picker yet: its end quits.
-        if self.ivars().queue.borrow().is_done() {
-            quit(self.mtm());
-        }
+        // Not while one is still on its way: it may need the picker yet.
+        self.quit_if_done(quit);
     }
 
     fn next_link(&self) -> Option<Queued<Link>> {
