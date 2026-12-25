@@ -18,9 +18,7 @@ use doorman::{choice::Choice, order};
 use gtk::{gdk, glib, prelude::*};
 use std::{
     cell::{Cell, RefCell},
-    io,
     rc::Rc,
-    time::Instant,
 };
 
 pub struct Picker {
