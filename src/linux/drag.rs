@@ -1,7 +1,8 @@
 //! Dragging a row by its handle and dropping it on another.
 
-use super::finger_drag;
+use super::{edge_scroll::EdgeScroll, finger_drag};
 use gtk::{gdk, glib, prelude::*};
+use std::rc::Rc;
 
 /// Call `drop` with what `carry` gives for the position of the row dragged,
 /// asked as the drag starts, and the position of the row it was dropped on.
@@ -53,9 +54,11 @@ pub fn grabbed(list: &gtk::ListBox, x: f64, y: f64) -> Option<usize> {
 
 fn target(list: &gtk::ListBox, drop: impl Fn(usize, usize) + 'static) -> gtk::DropTarget {
     let target = gtk::DropTarget::new(glib::Type::U32, gdk::DragAction::MOVE);
-    show_where_it_lands(&target, list);
+    let edge = Rc::new(EdgeScroll::default());
+    show_where_it_lands(&target, list, &edge);
     let list = list.downgrade();
     target.connect_drop(move |_, value, _, y| {
+        edge.over();
         let from = value.get::<u32>().ok();
         let onto = list.upgrade().and_then(|list| {
             list.drag_unhighlight_row();
@@ -70,15 +73,26 @@ fn target(list: &gtk::ListBox, drop: impl Fn(usize, usize) + 'static) -> gtk::Dr
     target
 }
 
-/// Highlight the row a drag is over.
-fn show_where_it_lands(target: &gtk::DropTarget, list: &gtk::ListBox) {
-    let over = list.downgrade();
+/// Highlight the row a drag is over, and bring those out of view under it
+/// while it is held at an edge.
+fn show_where_it_lands(target: &gtk::DropTarget, list: &gtk::ListBox, edge: &Rc<EdgeScroll>) {
+    let (over, held) = (list.downgrade(), edge.clone());
     target.connect_motion(move |_, _, y| {
-        over.upgrade().iter().for_each(|l| highlight_row_at(l, y));
+        over.upgrade().iter().for_each(|list| {
+            highlight_row_at(list, y);
+            let scrolled = list.downgrade();
+            held.hold(list, y, move |y| {
+                scrolled
+                    .upgrade()
+                    .iter()
+                    .for_each(|l| highlight_row_at(l, y));
+            });
+        });
         gdk::DragAction::MOVE
     });
-    let left = list.downgrade();
+    let (left, edge) = (list.downgrade(), edge.clone());
     target.connect_leave(move |_| {
+        edge.over();
         left.upgrade().iter().for_each(|l| l.drag_unhighlight_row());
     });
 }

@@ -3,6 +3,7 @@
 mod app;
 mod avatar;
 mod drag;
+mod edge_scroll;
 mod empty_list;
 mod finger_drag;
 mod height_limit;

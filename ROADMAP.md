@@ -29,9 +29,9 @@ Left to do:
 
 ## Reordering many rows
 
-- Scroll the rows while one is dragged to their edge, on Linux and macOS.
-  With more than ten rows, or than fit the screen, a row can only be dropped
-  on one that shows.
+- macOS: scroll the rows while one is dragged to their edge. With more than
+  ten rows, or than fit the screen, a row can only be dropped on one that
+  shows.
 
 ## Stale Safari profiles
 
