@@ -2,7 +2,6 @@
 
 use super::*;
 use crate::linux::testing::wait_until;
-use std::io;
 
 /// Lower rows while it lives: the tests' screen has no room for ten as tall
 /// as the picker's own.
@@ -51,7 +50,7 @@ fn a_search_is_limited_by_the_rows_it_leaves() {
     let _low = LowRows::new();
     let picker = shown_with_thirty();
     // P2 gets a third line, so ten rows are taller with it than without.
-    picker.show_failure(1, &io::Error::other("gone"));
+    picker.show_failure("Chrome profile P2", "gone");
     wait_for_rows_shown(&picker, 10);
     // P1, P10 to P19 and P21: more than ten, all of one height.
     picker.search.set_text("1");
@@ -70,7 +69,7 @@ fn grows_by_the_line_of_a_row_that_fails_among_the_first_ten() {
     let picker = shown_with_thirty();
     wait_for_rows_shown(&picker, 10);
     let height = picker.window.height();
-    picker.show_failure(9, &io::Error::other("gone"));
+    picker.show_failure("Chrome profile P10", "gone");
     wait_until("the picker grows", || picker.window.height() > height);
     wait_for_rows_shown(&picker, 10);
     picker.window.close();

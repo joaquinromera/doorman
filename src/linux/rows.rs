@@ -32,9 +32,10 @@ impl Rows {
         &self.list
     }
 
-    /// Have the row of `choice` say `reason` from the next time it is shown.
-    pub fn mark_failed(&self, choice: &Choice, reason: String) {
-        self.failures.borrow_mut().insert(choice.id.clone(), reason);
+    /// Have the row of the choice with the id `row` say `reason` from the next
+    /// time it is shown.
+    pub fn mark_failed(&self, row: &str, reason: &str) {
+        self.failures.borrow_mut().insert(row.into(), reason.into());
     }
 
     /// Show the choices matching `query`, the first one highlighted, or why

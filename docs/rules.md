@@ -33,8 +33,9 @@ says it.
 The panel shows as usual when no rule matches, or when the matching rule
 names no row or a name that two rows share (later rules are not tried). It
 also shows, a moment after the click, when the rule's browser cannot be
-opened: its program is gone on Linux, or macOS refuses to open its app, as
-with one that is damaged or being replaced by an update. What goes wrong
+opened, as with one that is damaged or being replaced by an update: macOS
+refuses to open its app, or on Linux its program ends with an error within
+three seconds. What goes wrong
 inside Safari stays with Safari: a profile's link then opens outside the
 profile and says so, and a private one only says so.
 

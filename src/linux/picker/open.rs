@@ -1,9 +1,7 @@
-//! Opening a picked row and reporting when its program cannot be started.
+//! Opening a picked row, and saying on a row that it failed.
 
 use super::Picker;
-use doorman::launch;
 use gtk::prelude::*;
-use std::{io, time::Instant};
 
 impl Picker {
     /// Open the choice at `index`, if there is one, and go away, or stay to
@@ -12,29 +10,23 @@ impl Picker {
         let Some(index) = index else {
             return;
         };
-        match self.launch(index) {
+        let row = &self.choices.borrow()[index];
+        match (self.on_pick)(row) {
             Ok(()) => self.window.close(),
-            Err(error) => self.show_failure(index, &error),
+            Err(why) => {
+                eprintln!("doorman: {why}");
+                self.show_failure(&row.id, &why.reason);
+            }
         }
     }
 
-    /// Hand the link to the choice at `index`, and remember that its browser
-    /// may take the keyboard.
-    fn launch(&self, index: usize) -> io::Result<()> {
-        let choice = &self.choices.borrow()[index];
-        launch::open(&choice.target, &self.url)?;
-        self.launches.add(&choice.id, Instant::now());
-        Ok(())
-    }
-
-    /// Say on the row of the choice at `index`, and on stderr, why it could
-    /// not be opened.
-    pub(super) fn show_failure(&self, index: usize, error: &io::Error) {
-        let choice = &self.choices.borrow()[index];
-        eprintln!("doorman: could not open {}: {error}", choice.title());
-        self.rows.mark_failed(choice, error.to_string());
+    /// Say on the row of the choice with the id `row` why it could not be
+    /// opened, and highlight it.
+    pub fn show_failure(&self, row: &str, reason: &str) {
+        self.rows.mark_failed(row, reason);
         self.show_matching_rows();
-        self.rows.highlight_choice(index);
+        let failed = self.choices.borrow().iter().position(|c| c.id == row);
+        failed.inspect(|&index| self.rows.highlight_choice(index));
         // A click had moved the focus to a row that is now gone.
         self.search.grab_focus_without_selecting();
     }
