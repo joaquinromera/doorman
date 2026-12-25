@@ -3,13 +3,16 @@
 # out of it: an app whose signature holds, for Apple silicon and Intel.
 set -eu
 cd "$(dirname "$0")/.."
-volume=$(mktemp -d)
-hdiutil attach -quiet -nobrowse -readonly -mountpoint "$volume" target/Doorman.dmg
+fail() { echo "$1" >&2; exit 1; }
+volume=target/dmg-volume
+mkdir -p "$volume"
+hdiutil attach -quiet -nobrowse -readonly -mountpoint "$volume" target/Doorman.dmg ||
+    fail "cannot open target/Doorman.dmg; if it is open already, eject it"
 trap 'hdiutil detach -quiet "$volume"' EXIT
 codesign --verify --strict "$volume/Doorman.app"
 archs=$(lipo -archs "$volume/Doorman.app/Contents/MacOS/doorman")
 for arch in arm64 x86_64; do
-    case " $archs " in *" $arch "*) ;; *) echo "not built for $arch" >&2; exit 1 ;; esac
+    case " $archs " in *" $arch "*) ;; *) fail "not built for $arch" ;; esac
 done
-[ "$(readlink "$volume/Applications")" = /Applications ]
+[ "$(readlink "$volume/Applications")" = /Applications ] || fail "no link to Applications"
 echo "The disk image holds a signed app for both kinds of Mac"
