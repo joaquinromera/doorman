@@ -125,9 +125,10 @@ builds only today's tests against it.
 pass, it would compare nothing until the next one. Either today's tests no
 longer build against the release, or a step fails its own check there; the
 `count` job shows the error. Make the steps in `tests/steps/` work with
-both, as `Answer` in `rules.rs` does. For a step the release cannot have,
-add a line to `tests/counts-accepted.csv` with the release, the step and
-why, and no numbers.
+both, as `Answer` in `rules.rs` does. A step the release cannot do has to
+build and pass there too, doing nothing, or no step gets a count. Mark it
+as new with a line in `tests/counts-accepted.csv` that has the release, the
+step and why, and no numbers: it is then not compared.
 
 The release stays put as changes are merged: small rises add up until they
 show. Neither count sees time spent reading files, waiting or starting a

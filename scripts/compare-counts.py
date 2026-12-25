@@ -99,8 +99,8 @@ def accepted_since(release, units, file):
 
 
 def new_since(release, file):
-    """The steps the release does not have: those with a line for it that
-    has no numbers at all."""
+    """The steps the release cannot do: those with a line for it that has no
+    numbers at all. It may still have a count for one, of doing nothing."""
     units = [unit for kind, _ in KINDS.values() for unit in kind]
     with open(file, newline="") as lines:
         return {
@@ -136,9 +136,13 @@ def judge(before, now, accepted, margin, is_new=False):
     '**not compared**'
     >>> judge(None, [1000], None, 2, is_new=True)
     'new'
+    >>> judge([3], [1000], None, 2, is_new=True)
+    'new'
     """
+    if is_new:
+        return NEW
     if before is None:
-        return NEW if is_new else NOT_COMPARED
+        return NOT_COMPARED
     # In whole numbers, where 5% over 100 is 105 and not a hair more.
     expected = [b + a for b, a in zip(before, accepted or [0] * len(before))]
     rose = any(n * 100 > e * (100 + margin) for n, e in zip(now, expected))
