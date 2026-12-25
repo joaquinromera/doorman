@@ -49,10 +49,11 @@ jobs:
             --transform 's,^,doorman-linux-x86_64/,' \
             target/release/doorman linux scripts/install-linux.sh
       # Before the package is built, so the release has it if that fails.
-      - run: gh release upload "$GITHUB_REF_NAME" doorman-linux-x86_64.tar.gz
+      # --clobber lets the job run again after that, over what it uploaded.
+      - run: gh release upload --clobber "$GITHUB_REF_NAME" doorman-linux-x86_64.tar.gz
         env:
           GH_TOKEN: ${{ github.token }}
       - run: scripts/bundle-deb.sh
-      - run: gh release upload "$GITHUB_REF_NAME" target/doorman-linux-x86_64.deb
+      - run: gh release upload --clobber "$GITHUB_REF_NAME" target/doorman-linux-x86_64.deb
         env:
           GH_TOKEN: ${{ github.token }}
