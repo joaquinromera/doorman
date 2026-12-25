@@ -39,7 +39,7 @@ fn hears(name: &str, opener: Target) -> Option<Result<(), String>> {
     // Nothing is told of a program that never started, and never will be.
     let heard = told.recv().ok();
     assert_eq!(started, heard.is_some());
-    heard
+    heard.map(|ended| ended.map_err(|why| why.to_string()))
 }
 
 #[test]

@@ -1,7 +1,7 @@
 //! Opening a link with a row of the picker, and saying which one failed.
 
 use crate::{choice::Choice, launch::open_then};
-use std::io;
+use std::{fmt, io};
 
 /// Start the program that opens `url` with `choice`; `on_exit` then hears,
 /// from another thread, how it ended: well, or why the link went nowhere.
@@ -9,14 +9,31 @@ use std::io;
 pub fn open_row_then(
     choice: &Choice,
     url: &str,
-    on_exit: impl FnOnce(Result<(), String>) + Send + 'static,
-) -> Result<(), String> {
+    on_exit: impl FnOnce(Result<(), NotOpened>) + Send + 'static,
+) -> Result<(), NotOpened> {
     let title = choice.title().to_owned();
-    let say_which = move |error| could_not_open(&title, &error);
-    let on_exit = move |ended: io::Result<()>| on_exit(ended.map_err(say_which));
-    open_then(&choice.target, url, on_exit).map_err(|error| could_not_open(choice.title(), &error))
+    let say_which = |title| move |error: io::Error| NotOpened::new(title, &error);
+    let because = say_which(title.clone());
+    let on_exit = move |ended: io::Result<()>| on_exit(ended.map_err(because));
+    open_then(&choice.target, url, on_exit).map_err(say_which(title))
 }
 
-fn could_not_open(title: &str, error: &io::Error) -> String {
-    format!("could not open {title}: {error}")
+/// A link that went nowhere with a row.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NotOpened {
+    title: String,
+    pub reason: String,
+}
+
+impl NotOpened {
+    fn new(title: String, error: &io::Error) -> Self {
+        let reason = error.to_string();
+        Self { title, reason }
+    }
+}
+
+impl fmt::Display for NotOpened {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "could not open {}: {}", self.title, self.reason)
+    }
 }

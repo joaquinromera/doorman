@@ -8,7 +8,7 @@ mod row;
 use crate::{
     any_case::folded,
     choice::Choice,
-    launch,
+    launch::{self, NotOpened},
     local_time::{self, Moment},
 };
 use hours::Hours;
@@ -57,7 +57,7 @@ pub fn open_by_rule_then<'a>(
     url: &str,
     sender: Option<&Sender>,
     choices: &'a [Choice],
-    on_exit: impl FnOnce(Result<(), String>) + Send + 'static,
+    on_exit: impl FnOnce(Result<(), NotOpened>) + Send + 'static,
 ) -> Option<&'a Choice> {
     let rules = read(file);
     let first_match = |now| rules.iter().find(|rule| rule.matches(url, sender, now));
@@ -95,7 +95,7 @@ fn rules_in(file: &Path) -> Result<Vec<Rule>, String> {
 fn launched(
     choice: &Choice,
     url: &str,
-    on_exit: impl FnOnce(Result<(), String>) + Send + 'static,
+    on_exit: impl FnOnce(Result<(), NotOpened>) + Send + 'static,
 ) -> bool {
     let started = launch::open_row_then(choice, url, on_exit);
     started
