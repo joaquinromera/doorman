@@ -9,6 +9,13 @@ pub struct Queued<L> {
     pub link: L,
 }
 
+impl<L> Queued<L> {
+    /// Its place in the order of arrival, which no other link has.
+    pub fn place(&self) -> usize {
+        self.place
+    }
+}
+
 pub struct LinkQueue<L> {
     /// In the order they arrived.
     waiting: Vec<Queued<L>>,
@@ -167,5 +174,21 @@ mod tests {
         assert!(!queue.is_done());
         queue.opened();
         assert!(queue.is_done());
+    }
+
+    #[test]
+    fn a_link_keeps_the_place_it_arrived_in() {
+        let mut queue = LinkQueue::default();
+        ["a", "b"].into_iter().for_each(|link| queue.arrive(link));
+        let first = queue.take_next().unwrap();
+        queue.started();
+        queue.failed(first);
+        let next = || {
+            queue
+                .take_next()
+                .map(|queued| (queued.link, queued.place()))
+        };
+        let places: Vec<_> = std::iter::from_fn(next).collect();
+        assert_eq!(places, [("a", 0), ("b", 1)]);
     }
 }

@@ -2,7 +2,7 @@
 
 use super::{
     super::{link::Link, main_thread, quit},
-    Delegate,
+    Delegate, Links,
 };
 use doorman::{choice::Choice, launch, link_queue::Queued};
 use objc2::{DefinedClass, MainThreadOnly, Message};
@@ -15,24 +15,25 @@ impl Delegate {
     pub(super) fn opened_by_rule(&self, queued: &Queued<Link>, choices: &[Choice]) -> bool {
         let on_end = self.hear_the_end(queued);
         let row = queued.link.open_by_rule(choices, on_end);
-        row.inspect(|row| self.started(row)).is_some()
+        row.inspect(|row| self.started(queued, row)).is_some()
     }
 
     /// Open the link of `queued` with the row picked for it, and stay to hear
     /// whether its browser got it.
     pub(super) fn open_picked(&self, queued: &Queued<Link>, choice: &Choice) {
         let on_end = self.hear_the_end(queued);
-        self.started(choice);
+        self.started(queued, choice);
         if let Err(why) = launch::open_row_then(choice, &queued.link.url, on_end) {
             self.opening_ended(queued.clone(), Err(why));
         }
     }
 
-    /// A program was started to open the link taken last with `row`.
-    fn started(&self, row: &Choice) {
+    /// A program was started to open `queued`, the link taken last, with `row`.
+    fn started(&self, queued: &Queued<Link>, row: &Choice) {
         let links = self.ivars();
         links.queue.borrow_mut().started();
-        links.launched.borrow_mut().add(&row.app, Instant::now());
+        let mut launched = links.launched.borrow_mut();
+        launched.add(queued.place(), &row.app, Instant::now());
     }
 
     /// What to tell how the program started for the link of `queued` ended.
@@ -48,7 +49,10 @@ impl Delegate {
     /// The program started for `sent` has ended. A link it failed to hand
     /// over gets the picker, before those that came later.
     fn opening_ended(&self, mut sent: Queued<Link>, ended: Result<(), String>) {
-        let queue = &self.ivars().queue;
+        let Links {
+            queue, launched, ..
+        } = self.ivars();
+        launched.borrow_mut().ended(sent.place(), Instant::now());
         match ended {
             Ok(()) => queue.borrow_mut().opened(),
             Err(why) => {
