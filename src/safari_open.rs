@@ -149,6 +149,9 @@ on showInWindow(windowId, pageAddress)
         set linkTab to current tab of window id windowId
         repeat 25 times
             set shown to URL of linkTab
+            -- Taken late, just after the last look. Not to be loaded again,
+            -- nor to count as failed.
+            if {pageAddress, pageAddress & "/"} contains shown then return
             set URL of linkTab to pageAddress
             delay 0.2
             if (URL of linkTab) is not shown then return
