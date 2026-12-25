@@ -109,7 +109,9 @@ the last release:
 - requests for memory and bytes, as `tests/allocations.rs` counts them, on
   the three systems; over 5% more fails;
 - CPU instructions, counted by Callgrind on Linux; over 2% more fails.
-  They show slower code that asks for no more memory.
+  They show slower code that asks for no more memory. This build is made in
+  one codegen unit, unlike the one that ships: where the compiler splits the
+  code moves the counts by a percent or two.
 
 On one machine both come out the same on every run. Between machines they
 do not: the bytes and the instructions follow the length of the temp
