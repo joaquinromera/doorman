@@ -5,7 +5,10 @@ use super::row;
 use objc2::rc::Retained;
 use objc2_app_kit::{NSBox, NSStackView, NSView};
 use objc2_foundation::NSRect;
-use std::cell::{Cell, RefCell};
+use std::{
+    cell::{Cell, RefCell},
+    ops::Range,
+};
 
 pub struct Rows {
     stack: Retained<NSStackView>,
@@ -34,6 +37,25 @@ impl Rows {
             .for_each(|(row, _)| self.stack.addArrangedSubview(row));
         *self.shown.borrow_mut() = rows;
         self.highlight(0);
+    }
+
+    /// The positions of the rows that open the choices from `first` to `last`.
+    /// The rows are in the order of their choices.
+    pub fn positions_of(&self, first: usize, last: usize) -> Range<usize> {
+        let shown = self.shown.borrow();
+        let start = shown.partition_point(|(_, choice)| *choice < first);
+        start..shown.partition_point(|(_, choice)| *choice <= last)
+    }
+
+    /// Put `row`, which opens `choice`, on screen in place of the one at
+    /// `position`.
+    pub fn replace_at(&self, position: usize, row: Retained<NSBox>, choice: usize) {
+        self.stack
+            .insertArrangedSubview_atIndex(&row, position as isize);
+        row::set_highlighted(&row, position == self.highlighted.get());
+        let shown = &mut self.shown.borrow_mut()[position];
+        let (old, _) = std::mem::replace(shown, (row, choice));
+        old.removeFromSuperview();
     }
 
     /// Move the highlight one row down or up, staying within the rows, and
@@ -65,15 +87,22 @@ impl Rows {
         found.map(|(_, choice)| *choice)
     }
 
-    /// The choice of the row that shows at height `y` in the stack.
-    pub fn choice_under(&self, y: f64) -> Option<usize> {
-        self.row_under(y).map(|(_, choice)| choice)
+    /// The choice of the row nearest to height `y` in the stack, of those that
+    /// show.
+    pub fn choice_nearest(&self, y: f64) -> Option<usize> {
+        let y = within(y, &extent(self.stack.visibleRect()));
+        let shown = self.shown.borrow();
+        let away = |row: &NSBox| (within(y, &extent(row.frame())) - y).abs();
+        let nearest = shown
+            .iter()
+            .min_by(|(one, _), (other, _)| away(one).total_cmp(&away(other)));
+        nearest.map(|(_, choice)| *choice)
     }
 
     /// The row that shows at height `y` in the stack, with the choice it opens.
     /// None where the rows are scrolled out of view.
     pub fn row_under(&self, y: f64) -> Option<(Retained<NSBox>, usize)> {
-        let covers = |rect: NSRect| (rect.origin.y..rect.origin.y + rect.size.height).contains(&y);
+        let covers = |rect: NSRect| extent(rect).contains(&y);
         if !covers(self.stack.visibleRect()) {
             return None;
         }
@@ -121,5 +150,30 @@ impl Rows {
             .enumerate()
             .for_each(|(i, (row, _))| row::set_highlighted(row, i == position));
         self.highlighted.set(position);
+    }
+}
+
+/// Where `rect` begins and ends, from the bottom up.
+fn extent(rect: NSRect) -> Range<f64> {
+    rect.origin.y..rect.origin.y + rect.size.height
+}
+
+/// `y`, or the height just inside `extent` that is nearest to it.
+fn within(y: f64, extent: &Range<f64>) -> f64 {
+    const INSIDE: f64 = 1.0;
+    y.min(extent.end - INSIDE).max(extent.start)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::within;
+
+    #[test]
+    fn a_height_beyond_the_edges_comes_back_just_inside() {
+        let showing = 100.0..678.0;
+        assert_eq!(within(300.0, &showing), 300.0);
+        assert_eq!(within(20.0, &showing), 100.0);
+        assert!(showing.contains(&within(900.0, &showing)));
+        assert!(showing.contains(&within(678.0, &showing)));
     }
 }

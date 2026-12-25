@@ -107,7 +107,8 @@ impl Drag {
         let Some(held) = held.as_mut() else {
             return;
         };
-        if let Some(to) = rows.choice_under(y).filter(|&to| to != held.choice) {
+        // A fast drag is past the last row before it was seen on it.
+        if let Some(to) = rows.choice_nearest(y).filter(|&to| to != held.choice) {
             picker.move_row(held.choice, to);
             held.choice = to;
             rows.leave_gap(Some(to));
