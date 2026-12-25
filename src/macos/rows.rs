@@ -67,19 +67,20 @@ impl Rows {
         found.map(|(_, choice)| *choice)
     }
 
-    /// The choice of the row at height `y` in the stack.
+    /// The choice of the row that shows at height `y` in the stack.
     pub fn choice_under(&self, y: f64) -> Option<usize> {
         self.row_under(y).map(|(_, choice)| choice)
     }
 
-    /// The row at height `y` in the stack, with the choice it opens.
+    /// The row that shows at height `y` in the stack, with the choice it opens.
+    /// None where the rows are scrolled out of view.
     pub fn row_under(&self, y: f64) -> Option<(Retained<NSBox>, usize)> {
+        let covers = |rect: NSRect| (rect.origin.y..rect.origin.y + rect.size.height).contains(&y);
+        if !covers(self.stack.visibleRect()) {
+            return None;
+        }
         let shown = self.shown.borrow();
-        let covers = |row: &NSBox| {
-            let frame = row.frame();
-            (frame.origin.y..frame.origin.y + frame.size.height).contains(&y)
-        };
-        let found = shown.iter().find(|(row, _)| covers(row));
+        let found = shown.iter().find(|(row, _)| covers(row.frame()));
         found.cloned()
     }
 

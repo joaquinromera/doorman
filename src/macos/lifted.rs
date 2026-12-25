@@ -32,11 +32,13 @@ impl Lifted {
             .addSubview_positioned_relativeTo(&self.row, above, None);
     }
 
-    /// Follow the pointer to height `y`, staying within the rows.
+    /// Follow the pointer to height `y`, staying within the rows that show.
     pub fn follow(&self, y: f64) {
         let frame = self.row.frame();
-        let highest = (self.stack.bounds().size.height - frame.size.height).max(0.0);
-        let origin = NSPoint::new(frame.origin.x, (y - self.grab).clamp(0.0, highest));
+        let showing = self.stack.visibleRect();
+        let lowest = showing.origin.y;
+        let highest = (lowest + showing.size.height - frame.size.height).max(lowest);
+        let origin = NSPoint::new(frame.origin.x, (y - self.grab).clamp(lowest, highest));
         self.row.setFrameOrigin(origin);
     }
 }
