@@ -1,0 +1,20 @@
+#!/bin/sh
+# Install the package bundle-deb.sh built, check that the desktop would offer
+# Doorman for links and can start it, and remove it again. Uses sudo, unless
+# run as root.
+set -eu
+cd "$(dirname "$0")/.."
+entry=io.github.joaquinromera.Doorman.desktop
+as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
+fail() { echo "$1" >&2; exit 1; }
+if dpkg -s doorman >/dev/null 2>&1; then fail "a doorman package is installed already"; fi
+
+as_root apt-get install -y "./target/doorman-linux-$(uname -m).deb"
+gio mime x-scheme-handler/https | grep -q "$entry" || fail "not offered for https links"
+# It quits at once when given nothing it can open.
+timeout 30 dbus-run-session -- /usr/bin/doorman "javascript://alert(1)" || fail "does not start"
+
+as_root apt-get remove -y doorman
+if [ -e /usr/bin/doorman ]; then fail "the program is left after removal"; fi
+if gio mime x-scheme-handler/https | grep -q "$entry"; then fail "still offered after removal"; fi
+echo "The package installs, starts and is removed"
