@@ -58,6 +58,18 @@ jobs:
       # hundred did, so this takes hundreds: see TESTING.md.
       - if: runner.os == 'Linux'
         run: scripts/start-under-load.sh
+
+  package:
+    # The Ubuntu the release builds the package on.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/apt-install
+        with:
+          packages: libgtk-4-dev weston
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: scripts/bundle-deb.sh
       # Fails when the package does not install, register, start or go away.
-      - if: runner.os == 'Linux'
-        run: scripts/bundle-deb.sh && scripts/headless.sh scripts/check-deb.sh
+      - run: scripts/headless.sh scripts/check-deb.sh
