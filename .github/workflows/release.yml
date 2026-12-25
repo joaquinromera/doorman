@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # Not through apt-install: a tag's run finds no downloads kept, as
-      # nothing on main installs this on this Ubuntu.
+      # nothing on main installs just this on this Ubuntu.
       - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -48,6 +48,12 @@ jobs:
           tar -czf doorman-linux-x86_64.tar.gz \
             --transform 's,^,doorman-linux-x86_64/,' \
             target/release/doorman linux scripts/install-linux.sh
-      - run: gh release upload "$GITHUB_REF_NAME" doorman-linux-x86_64.tar.gz
+      # Before the package is built, so the release has it if that fails.
+      # --clobber lets the job run again after that, over what it uploaded.
+      - run: gh release upload --clobber "$GITHUB_REF_NAME" doorman-linux-x86_64.tar.gz
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: scripts/bundle-deb.sh
+      - run: gh release upload --clobber "$GITHUB_REF_NAME" target/doorman-linux-x86_64.deb
         env:
           GH_TOKEN: ${{ github.token }}
