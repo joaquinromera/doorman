@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::linux::testing::wait_until;
+use std::io;
 
 /// Lower rows while it lives: the tests' screen has no room for ten as tall
 /// as the picker's own.
