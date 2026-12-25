@@ -49,9 +49,8 @@ pub fn open_by_rule<'a>(
 
 /// As `open_by_rule`, and when that opens the link `on_exit` hears, from another
 /// thread, how the program that opens the row ended: well, or why the link
-/// went nowhere. Only worth asking where that program hands the link to the
-/// browser and ends, as every row's does on macOS. Elsewhere it is the
-/// browser, which ends when it is quit.
+/// went nowhere. `launch::open_then` says what that program is on each
+/// system, and so what its end tells.
 pub fn open_by_rule_then<'a>(
     file: &Path,
     url: &str,

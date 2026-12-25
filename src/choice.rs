@@ -63,6 +63,13 @@ impl Choice {
         self.profile.as_ref().map_or("", |_| &self.browser)
     }
 
+    /// All of its names: "Chrome Work", or "Safari" without a profile.
+    pub fn name(&self) -> String {
+        let subtitle = self.subtitle();
+        let name = [subtitle, self.title()].join(" ");
+        name.trim_start().into()
+    }
+
     /// Whether every word typed appears in the browser or profile name, in
     /// any case.
     pub fn matches(&self, query: &str) -> bool {
@@ -97,6 +104,7 @@ mod tests {
         let (work, plain) = (chrome(Some("Work")), chrome(None));
         assert_eq!((work.title(), work.subtitle()), ("Work", "Chrome"));
         assert_eq!((plain.title(), plain.subtitle()), ("Chrome", ""));
+        assert_eq!([work.name(), plain.name()], ["Chrome Work", "Chrome"]);
     }
 
     #[test]

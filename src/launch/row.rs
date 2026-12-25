@@ -11,29 +11,30 @@ pub fn open_row_then(
     url: &str,
     on_exit: impl FnOnce(Result<(), NotOpened>) + Send + 'static,
 ) -> Result<(), NotOpened> {
-    let title = choice.title().to_owned();
-    let say_which = |title| move |error: io::Error| NotOpened::new(title, &error);
-    let because = say_which(title.clone());
+    let name = choice.name();
+    let say_which = |name| move |error: io::Error| NotOpened::new(name, &error);
+    let because = say_which(name.clone());
     let on_exit = move |ended: io::Result<()>| on_exit(ended.map_err(because));
-    open_then(&choice.target, url, on_exit).map_err(say_which(title))
+    open_then(&choice.target, url, on_exit).map_err(say_which(name))
 }
 
 /// A link that went nowhere with a row.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NotOpened {
-    title: String,
+    /// Which row, by all of its names.
+    row: String,
     pub reason: String,
 }
 
 impl NotOpened {
-    fn new(title: String, error: &io::Error) -> Self {
+    fn new(row: String, error: &io::Error) -> Self {
         let reason = error.to_string();
-        Self { title, reason }
+        Self { row, reason }
     }
 }
 
 impl fmt::Display for NotOpened {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "could not open {}: {}", self.title, self.reason)
+        write!(f, "could not open {}: {}", self.row, self.reason)
     }
 }
