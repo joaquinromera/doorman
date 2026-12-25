@@ -19,12 +19,15 @@ clean_up() {
     rm -rf --one-file-system -- "$runtime" || true
 }
 trap clean_up EXIT
+trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 for _ in $(seq 50); do
     [ -S "$runtime/doorman-test" ] && break
     sleep 0.1
 done
+# Its log goes with the folder, so say now why there is no display.
+[ -S "$runtime/doorman-test" ] || cat "$runtime/weston.log" >&2
 unset DISPLAY
 export WAYLAND_DISPLAY=doorman-test GDK_BACKEND=wayland GSK_RENDERER=cairo
 # No screen reader to talk to, and looking for one logs errors.
