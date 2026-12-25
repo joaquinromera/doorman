@@ -17,6 +17,8 @@
 - Linux: Chromium from Fedora's package was not found.
 - macOS: a link was lost when the browser of its rule failed to open it.
 - macOS: with many rows the panel ran off the bottom of the screen.
+- macOS: ⌘ and a digit opened nothing with Caps Lock on or from the keypad.
+- ⌘ or Ctrl and a digit opened nothing on keyboards whose digits need Shift.
 - From the tenth on, a browser's profiles were out of order: 10 before 2.
 
 ## 0.3.0 - 2026-12-18

@@ -54,7 +54,7 @@ fn listen_to_keys(picker: &Rc<Picker>) {
     // Ahead of the search field, which would take the arrows.
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
     let this = picker.clone();
-    keys.connect_key_pressed(move |_, key, _, modifiers| this.press(key, modifiers));
+    keys.connect_key_pressed(move |_, key, code, modifiers| this.press(key, code, modifiers));
     picker.window.add_controller(keys);
 }
 
