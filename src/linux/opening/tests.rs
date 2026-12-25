@@ -82,12 +82,13 @@ impl Taken {
         self.app.windows()[0].close();
     }
 
-    /// Pick `row` for the link whose turn it is.
-    fn pick(&self, title: &str) -> Result<(), NotOpened> {
-        let queued = self.links.queue.borrow_mut().take_next().unwrap();
-        let rows = rows();
-        let row = rows.iter().find(|row| row.title() == title).unwrap();
-        open_picked(&self.app, &self.links, &queued, row)
+    /// Search for the row `title` in the picker that is up, and press Return.
+    fn pick(&self, title: &str) {
+        let content = self.app.windows()[0].child().unwrap();
+        let search = content.first_child().and_downcast::<gtk::Entry>();
+        let search = search.expect("the search field comes first");
+        search.set_text(title);
+        search.emit_activate();
     }
 
     /// Whether a row was given a link and may take the keyboard.
@@ -107,15 +108,16 @@ fn asks_about_a_link_whose_rule_starts_a_browser_that_fails() {
     assert!(taken.says().is_empty(), "nothing to ask yet");
     taken.wait_for_picker("https://Broken.x");
     assert_eq!(taken.failed_row(), broken());
+    assert!(!taken.has_launched());
     taken.close_picker();
     assert!(taken.says().is_empty());
 }
 
 #[gtk::test]
 fn asks_again_about_a_link_picked_for_a_browser_that_fails() {
-    let taken = take("pick", &[]);
-    taken.links.add(["https://a.x".to_string()].into_iter());
-    assert_eq!(taken.pick("Broken"), Ok(()));
+    let taken = take("pick", &["https://a.x"]);
+    taken.pick("Broken");
+    assert!(taken.says().is_empty(), "the picker goes at once");
     taken.wait_for_picker("https://a.x");
     assert_eq!(taken.failed_row(), broken());
     taken.close_picker();
@@ -148,10 +150,13 @@ fn is_done_with_a_link_its_browser_took() {
 
 #[gtk::test]
 fn says_at_once_that_a_picked_program_cannot_start() {
-    let taken = take("gone", &[]);
-    taken.links.add(["https://a.x".to_string()].into_iter());
-    assert!(taken.pick("Gone").is_err());
+    let taken = take("gone", &["https://a.x"]);
+    taken.pick("Gone");
+    let (row, says) = taken.failed_row().expect("the picker stays");
+    assert_eq!(row, "Gone");
+    assert!(says.starts_with("Could not open: "));
     assert!(!taken.has_launched());
+    taken.close_picker();
 }
 
 #[test]

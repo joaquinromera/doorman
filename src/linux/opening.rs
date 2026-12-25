@@ -86,6 +86,7 @@ fn failed_within(limit: Duration, told: &Receiver<Ended>) -> Option<NotOpened> {
 /// Have `sent`, which `row` failed to open, wait for the picker.
 fn ask_again(links: &Links, mut sent: Queued<Link>, row: String, why: NotOpened) {
     eprintln!("doorman: {why}");
+    links.launches.failed(&row);
     sent.link.failed_with(row, why.reason);
     links.queue.borrow_mut().failed(sent);
 }

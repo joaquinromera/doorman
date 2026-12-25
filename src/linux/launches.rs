@@ -37,6 +37,11 @@ impl Launches {
         waiting.push_back((row.into(), now));
     }
 
+    /// `row` failed to open its link, so it puts up no window.
+    pub fn failed(&self, row: &str) {
+        self.waiting.borrow_mut().retain(|(other, _)| other != row);
+    }
+
     /// Whether one of the rows may be why the keyboard was lost at `now`.
     /// That takes the row off those waiting, and the losses that follow until
     /// it has settled are put down to it as well. After that it is no reason
@@ -127,6 +132,16 @@ mod tests {
         // The first loss is put down to b, so a is left for the second.
         let links = [("a", 0), ("b", 1), ("a", 2000)];
         assert_eq!(blamed(&links, [2100, 7000]), [true, true]);
+    }
+
+    #[test]
+    fn a_row_that_failed_is_not_to_blame() {
+        let (launches, now) = (Launches::default(), Instant::now());
+        ["a", "b"].iter().for_each(|row| launches.add(row, now));
+        launches.failed("a");
+        assert!(launches.blame_one(now), "b may still come");
+        launches.failed("b");
+        assert!(!launches.blame_one(now + TIME_TO_SHOW));
     }
 
     #[test]
