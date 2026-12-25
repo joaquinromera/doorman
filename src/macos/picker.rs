@@ -5,6 +5,7 @@ use super::{
     drag::{self, Drag},
     row,
     rows::Rows,
+    shortcut,
     views::PickerViews,
 };
 use doorman::{choice::Choice, launch, timing};
@@ -15,9 +16,9 @@ use objc2::{
     sel,
 };
 use objc2_app_kit::{
-    NSApplication, NSBox, NSClickGestureRecognizer, NSControl, NSControlTextEditingDelegate,
-    NSGestureRecognizer, NSGestureRecognizerDelegate, NSPanGestureRecognizer, NSTextFieldDelegate,
-    NSTextView, NSWindowDelegate,
+    NSBox, NSClickGestureRecognizer, NSControl, NSControlTextEditingDelegate, NSGestureRecognizer,
+    NSGestureRecognizerDelegate, NSPanGestureRecognizer, NSTextFieldDelegate, NSTextView,
+    NSWindowDelegate,
 };
 use objc2_foundation::{NSNotification, NSObject, NSObjectProtocol};
 use std::cell::{Cell, RefCell};
@@ -47,6 +48,7 @@ define_class!(
         #[unsafe(method(controlTextDidChange:))]
         fn search_changed(&self, _notification: &NSNotification) {
             self.show_matching_rows();
+            self.ivars().views.scrolled_rows.scroll_to_top();
         }
 
         #[unsafe(method(control:textView:doCommandBySelector:))]
@@ -117,8 +119,9 @@ impl Picker {
             unsafe { msg_send![super(Self::alloc(mtm).set_ivars(state)), init] };
         this.listen_to_views();
         this.show_matching_rows();
+        this.ivars().views.scrolled_rows.scroll_to_top();
         timing::mark("rows built");
-        this.bring_to_front();
+        this.ivars().views.bring_to_front();
         this
     }
 
@@ -133,7 +136,7 @@ impl Picker {
             .panel
             .setDelegate(Some(ProtocolObject::from_ref(self)));
         let picker = self.retain();
-        let open_row = move |number: usize| picker.open_row(number - 1);
+        let open_row = move |position| picker.open_row(position);
         views.panel.on_shortcut(Box::new(open_row));
         // On the stack, which stays while rows are rebuilt under the pointer.
         let (dragged, delegate) = (
@@ -148,16 +151,6 @@ impl Picker {
         if let Some(choice) = self.ivars().rows.choice_at(position) {
             self.finish(Some(choice));
         }
-    }
-
-    fn bring_to_front(&self) {
-        let views = &self.ivars().views;
-        // Since macOS 14 activate() is only a request, which a background
-        // app gets refused, and then the panel gets no keyboard.
-        #[allow(deprecated)]
-        NSApplication::sharedApplication(self.mtm()).activateIgnoringOtherApps(true);
-        views.panel.makeKeyAndOrderFront(None);
-        views.panel.makeFirstResponder(Some(&views.search));
     }
 
     fn handle_key(&self, command: Sel) -> bool {
@@ -183,15 +176,13 @@ impl Picker {
             .enumerate()
             .map(|(position, i)| (self.clickable_row(&choices[i], position), i));
         self.ivars().rows.replace(rows.collect());
-        let views = &self.ivars().views;
-        views.panel.fit_and_place(&views.content);
+        self.ivars().views.fit();
     }
 
-    /// The row at `position`, answering clicks and, among the first nine,
-    /// to ⌘ and its number.
+    /// The row at `position`, answering clicks and showing the digit
+    /// that opens it with ⌘, if one does.
     fn clickable_row(&self, choice: &Choice, position: usize) -> Retained<NSBox> {
-        let shortcut = (position < 9).then_some(position + 1);
-        let row = row::choice_row(choice, shortcut, self.mtm());
+        let row = row::choice_row(choice, shortcut::digit(position), self.mtm());
         let click = NSClickGestureRecognizer::alloc(self.mtm());
         let action = Some(sel!(rowClicked:));
         let click =

@@ -36,7 +36,8 @@ impl Rows {
         self.highlight(0);
     }
 
-    /// Move the highlight one row down or up, staying within the rows.
+    /// Move the highlight one row down or up, staying within the rows, and
+    /// scroll no further than it takes to show it.
     pub fn move_highlight(&self, down: bool) {
         let current = self.highlighted.get();
         self.highlight(if down {
@@ -44,6 +45,7 @@ impl Rows {
         } else {
             current.saturating_sub(1)
         });
+        self.scroll_to_highlighted();
     }
 
     pub fn highlighted_choice(&self) -> Option<usize> {
@@ -63,19 +65,20 @@ impl Rows {
         found.map(|(_, choice)| *choice)
     }
 
-    /// The choice of the row at height `y` in the stack.
+    /// The choice of the row that shows at height `y` in the stack.
     pub fn choice_under(&self, y: f64) -> Option<usize> {
         self.row_under(y).map(|(_, choice)| choice)
     }
 
-    /// The row at height `y` in the stack, with the choice it opens.
+    /// The row that shows at height `y` in the stack, with the choice it opens.
+    /// None where the rows are scrolled out of view.
     pub fn row_under(&self, y: f64) -> Option<(Retained<NSBox>, usize)> {
+        let covers = |rect: NSRect| (rect.origin.y..rect.origin.y + rect.size.height).contains(&y);
+        if !covers(self.stack.visibleRect()) {
+            return None;
+        }
         let shown = self.shown.borrow();
-        let covers = |row: &NSBox| {
-            let frame = row.frame();
-            (frame.origin.y..frame.origin.y + frame.size.height).contains(&y)
-        };
-        let found = shown.iter().find(|(row, _)| covers(row));
+        let found = shown.iter().find(|(row, _)| covers(row.frame()));
         found.cloned()
     }
 
@@ -93,11 +96,20 @@ impl Rows {
         }
     }
 
-    /// Highlight the row opening `choice`, if it is shown.
-    pub fn highlight_choice(&self, choice: usize) {
+    /// Highlight the row opening `choice` and bring it whole into view, if it
+    /// is one of the rows.
+    pub fn show_highlighted(&self, choice: usize) {
         let found = self.shown.borrow().iter().position(|row| row.1 == choice);
         if let Some(position) = found {
             self.highlight(position);
+            self.scroll_to_highlighted();
+        }
+    }
+
+    /// Scroll no further than it takes to show the highlighted row whole.
+    fn scroll_to_highlighted(&self) {
+        if let Some((row, _)) = self.shown.borrow().get(self.highlighted.get()) {
+            row.scrollRectToVisible(row.bounds());
         }
     }
 
