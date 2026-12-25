@@ -17,8 +17,9 @@ mkdir -p target/deb/debian
 printf 'Source: doorman\n\nPackage: doorman\nArchitecture: any\n' >target/deb/debian/control
 depends=$(cd target/deb && dpkg-shlibdeps -O root/usr/bin/doorman | sed -n 's/^shlibs:Depends=//p')
 if [ -z "$depends" ]; then echo "found no libraries to depend on" >&2; exit 1; fi
+# With ~ dpkg sorts 0.4.0~rc.1 before 0.4.0; with - it would come after.
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | sed 's/-/~/')
 # desktop-file-utils is what lists Doorman among the apps for links.
-version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
 cat >"$root/DEBIAN/control" <<END
 Package: doorman
 Version: $version
