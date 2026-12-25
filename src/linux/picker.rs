@@ -84,8 +84,8 @@ impl Picker {
     }
 
     /// Act on a key the picker knows, and let the search field have the rest.
-    fn press(&self, key: gdk::Key, modifiers: gdk::ModifierType) -> glib::Propagation {
-        let Some(command) = keys::command(key, modifiers) else {
+    fn press(&self, key: gdk::Key, code: u32, modifiers: gdk::ModifierType) -> glib::Propagation {
+        let Some(command) = keys::command(key, code, modifiers) else {
             return glib::Propagation::Proceed;
         };
         self.run(command);
