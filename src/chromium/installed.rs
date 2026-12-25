@@ -24,24 +24,24 @@ impl Installed<'_> {
         let local_state = LocalState::parse(&json);
         let profiles = local_state.profiles();
         let last_used = local_state.last_used_dir(&profiles);
-        let windows = self.windows(last_used);
-        let choice = |p: Profile| self.profile(p.picture(data_dir), p);
+        let windows = self.window_choices(last_used);
+        let choice = |p: Profile| self.profile_choice(p.picture(data_dir), p);
         profiles.into_iter().map(choice).chain(windows).collect()
     }
 
     /// A private window, which keeps no history, and guest mode, which also
     /// leaves out the profile's bookmarks, extensions and settings.
-    fn windows(&self, last_used: &str) -> [Choice; 2] {
+    fn window_choices(&self, last_used: &str) -> [Choice; 2] {
         // Without a profile, a browser that was closed asks which one to use.
         let profile = profile_flag(last_used);
         let private = [profile.as_str(), private_flag(self.name)];
         [
-            self.window("Private", &private),
-            self.window("Guest", &["--guest"]),
+            self.window_choice("Private", &private),
+            self.window_choice("Guest", &["--guest"]),
         ]
     }
 
-    fn profile(&self, picture: Picture, profile: Profile) -> Choice {
+    fn profile_choice(&self, picture: Picture, profile: Profile) -> Choice {
         Choice {
             browser: self.name.into(),
             profile: Some(profile.name),
@@ -54,7 +54,7 @@ impl Installed<'_> {
     }
 
     /// A row for a kind of window that belongs to no profile in the list.
-    fn window(&self, title: &str, flags: &[&str]) -> Choice {
+    fn window_choice(&self, title: &str, flags: &[&str]) -> Choice {
         Choice {
             browser: self.name.into(),
             profile: Some(title.into()),
