@@ -29,19 +29,20 @@ impl LocalState {
         Self(serde_json::from_str(text).unwrap_or_default())
     }
 
-    /// The profiles it lists, or only the default profile when it lists
-    /// none: the browser opens that one then.
+    /// The profiles it lists, in the order they were made, or only the
+    /// default profile when it lists none: the browser opens that one then.
     pub fn profiles(&self) -> Vec<Profile> {
         let cache = self.0["profile"]["info_cache"]
             .as_object()
             .into_iter()
             .flatten();
-        let found: Vec<_> = cache
+        let mut found: Vec<_> = cache
             .map(|(dir, info)| Profile::from_info(dir, info))
             .collect();
         if found.is_empty() {
             return vec![Profile::from_info("Default", &Value::Null)];
         }
+        found.sort_by_key(|profile| number(&profile.dir));
         found
     }
 
@@ -52,6 +53,16 @@ impl LocalState {
         let used = profiles.iter().find(|p| Some(p.dir.as_str()) == last);
         used.or(profiles.first()).map_or("Default", |p| &p.dir)
     }
+}
+
+/// The number the browser gave a profile's folder: they count up as profiles
+/// are made, after "Default". A folder somebody named otherwise comes last.
+fn number(dir: &str) -> u32 {
+    if dir == "Default" {
+        return 0;
+    }
+    let number = dir.strip_prefix("Profile ").and_then(|n| n.parse().ok());
+    number.unwrap_or(u32::MAX)
 }
 
 impl Profile {
@@ -128,6 +139,16 @@ mod tests {
             profiles(json),
             [profile("Default", "Personal"), profile("Profile 1", "Work")]
         );
+    }
+
+    #[test]
+    fn lists_the_profiles_in_the_order_they_were_made() {
+        let json = r#"{"profile":{"info_cache":{"Profile 10":{},"Mine":{},
+            "Profile 2":{},"Default":{},"Profile 1":{}}}}"#;
+        let found = profiles(json);
+        let dirs: Vec<_> = found.iter().map(|p| p.dir.as_str()).collect();
+        let expected = ["Default", "Profile 1", "Profile 2", "Profile 10", "Mine"];
+        assert_eq!(dirs, expected);
     }
 
     #[test]

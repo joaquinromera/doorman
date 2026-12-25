@@ -16,6 +16,7 @@
 - Linux: a local file opened in a Flatpak browser showed an error page.
 - macOS: a link was lost when the browser of its rule failed to open it.
 - macOS: with many rows the panel ran off the bottom of the screen.
+- From the tenth on, a browser's profiles were out of order: 10 before 2.
 
 ## 0.3.0 - 2026-12-18
 
