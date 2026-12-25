@@ -3,7 +3,7 @@
 //! when none are left. It stays until each browser has its link: one that a
 //! browser fails to open gets the picker, again if it was picked there.
 
-use super::{link::Link, main_thread, picker::Picker, quit, sender};
+use super::{early_choices::EarlyChoices, link::Link, main_thread, picker::Picker, quit, sender};
 use doorman::{
     choice::Choice,
     launch,
@@ -21,8 +21,7 @@ use std::{cell::RefCell, thread::JoinHandle};
 
 #[derive(Default)]
 pub struct Links {
-    /// The search started at launch, for the first link.
-    early_choices: RefCell<Option<JoinHandle<Vec<Choice>>>>,
+    choices: EarlyChoices,
     queue: RefCell<LinkQueue<Link>>,
     /// Kept until the app quits, so none is freed while its panel calls it.
     pickers: RefCell<Vec<Retained<Picker>>>,
@@ -62,23 +61,11 @@ define_class!(
 
 impl Delegate {
     fn new(early_choices: JoinHandle<Vec<Choice>>, mtm: MainThreadMarker) -> Retained<Self> {
-        let early_choices = RefCell::new(Some(early_choices));
         let this = Self::alloc(mtm).set_ivars(Links {
-            early_choices,
+            choices: EarlyChoices::from_search(early_choices),
             ..Links::default()
         });
         unsafe { msg_send![super(this), init] }
-    }
-
-    /// The browsers and profiles found at launch for the first link, found
-    /// again for later ones so they see profiles added since.
-    fn choices(&self) -> Vec<Choice> {
-        let early = self
-            .ivars()
-            .early_choices
-            .take()
-            .and_then(|search| search.join().ok());
-        early.unwrap_or_else(doorman::all_choices)
     }
 
     /// Queue the links that can be browsed and, unless a picker is up, work
@@ -104,7 +91,9 @@ impl Delegate {
         // Found once: nothing changes between links opened back to back.
         let mut found = None;
         while let Some(queued) = self.next_link() {
-            let choices = found.take().unwrap_or_else(|| self.choices());
+            let choices = found
+                .take()
+                .unwrap_or_else(|| self.ivars().choices.or_newer());
             timing::mark("choices found");
             if !self.opened_by_rule(&queued, &choices) {
                 return self.show_picker(queued, choices);
