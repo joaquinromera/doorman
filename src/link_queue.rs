@@ -51,6 +51,10 @@ impl<L> LinkQueue<L> {
         self.picking = false;
     }
 
+    pub fn is_picking(&self) -> bool {
+        self.picking
+    }
+
     /// A program was started for the link taken last. `opened` or `failed`
     /// has to follow.
     pub fn started(&mut self) {
@@ -129,10 +133,10 @@ mod tests {
         assert!(queue.has_next());
         queue.take_next();
         queue.picker_shown();
-        assert!(!queue.has_next());
+        assert!(queue.is_picking() && !queue.has_next());
         assert_eq!(queue.take_next(), None);
         queue.picker_gone();
-        assert!(queue.has_next());
+        assert!(!queue.is_picking() && queue.has_next());
         assert_eq!(take_all(&mut queue), ["b"]);
         assert!(!queue.has_next());
     }

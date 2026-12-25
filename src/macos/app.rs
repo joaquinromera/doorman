@@ -163,6 +163,11 @@ impl Delegate {
         self.ivars().queue.borrow_mut().picker_gone();
         // Links that came while the picker was up are in the queue by now.
         self.work_through_waiting_links(quit::now);
+        if !self.ivars().queue.borrow().is_picking() {
+            // Doorman stays to hear how a browser started, and until it goes
+            // or hides, the app in use before does not get the keyboard back.
+            NSApplication::sharedApplication(self.mtm()).hide(None);
+        }
     }
 }
 
