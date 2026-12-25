@@ -4,28 +4,26 @@
 //! one that fails to open it gets the picker after all.
 
 use super::{link::Link, main_thread, picker::Picker, quit, sender};
-use doorman::{choice::Choice, launch, rules::Sender, timing};
+use doorman::{
+    choice::Choice,
+    launch,
+    link_queue::{LinkQueue, Queued},
+    rules::Sender,
+    timing,
+};
 use objc2::{
     DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, rc::Retained,
     runtime::ProtocolObject,
 };
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate};
 use objc2_foundation::{NSArray, NSNotification, NSObject, NSObjectProtocol, NSURL};
-use std::{
-    cell::{Cell, RefCell},
-    collections::VecDeque,
-    thread::JoinHandle,
-};
+use std::{cell::RefCell, thread::JoinHandle};
 
 #[derive(Default)]
 pub struct Links {
     /// The search started at launch, for the first link.
     early_choices: RefCell<Option<JoinHandle<Vec<Choice>>>>,
-    waiting: RefCell<VecDeque<Link>>,
-    picking: Cell<bool>,
-    /// How many links a rule sent to a browser, with no word yet of whether
-    /// they got there.
-    opening: Cell<usize>,
+    queue: RefCell<LinkQueue<Link>>,
     /// Kept until the app quits, so none is freed while its panel calls it.
     pickers: RefCell<Vec<Retained<Picker>>>,
 }
@@ -86,12 +84,12 @@ impl Delegate {
     /// Queue the links that can be browsed and, unless a picker is up, work
     /// through them.
     fn take_links(&self, urls: impl Iterator<Item = String>, sender: Option<Sender>) {
-        let mut waiting = self.ivars().waiting.borrow_mut();
-        let browsable = urls.filter(|url| launch::is_browsable(url));
-        waiting.extend(browsable.map(|url| Link::arriving(url, sender.clone())));
-        let has_links = !waiting.is_empty();
-        drop(waiting);
-        if has_links && !self.ivars().picking.get() {
+        let queue = &self.ivars().queue;
+        for url in urls.filter(|url| launch::is_browsable(url)) {
+            let link = Link::arriving(url, sender.clone());
+            queue.borrow_mut().arrive(link);
+        }
+        if queue.borrow().has_next() {
             // They end the wait an earlier link left, and leave one of their
             // own: more may be queued behind, and quitting while one is
             // handled would drop them.
@@ -105,53 +103,55 @@ impl Delegate {
     fn work_through_waiting_links(&self, quit: fn(MainThreadMarker)) {
         // Found once: nothing changes between links opened back to back.
         let mut found = None;
-        while let Some(link) = self.next_link() {
+        while let Some(queued) = self.next_link() {
             let choices = found.take().unwrap_or_else(|| self.choices());
             timing::mark("choices found");
-            if !self.opened_by_rule(&link, &choices) {
-                return self.show_picker(&link.url, choices);
+            if !self.opened_by_rule(&queued, &choices) {
+                return self.show_picker(&queued.link.url, choices);
             }
             found = Some(choices);
         }
         // One still on its way may need the picker yet: its end quits.
-        if self.ivars().opening.get() == 0 {
+        if self.ivars().queue.borrow().is_done() {
             quit(self.mtm());
         }
     }
 
-    /// Open `link` as the rules say, and stay to hear whether its browser
-    /// got it. False when the picker has to ask.
-    fn opened_by_rule(&self, link: &Link, choices: &[Choice]) -> bool {
-        let (delegate, url) = (self.retain(), link.url.clone());
-        let on_end = move |ended| delegate.opening_ended(url, ended);
-        let opened = link.opened_by_rule(choices, main_thread::relay(on_end, self.mtm()));
-        let opening = &self.ivars().opening;
-        opening.set(opening.get() + usize::from(opened));
+    /// Open the link of `queued` as the rules say, and stay to hear whether
+    /// its browser got it. False when the picker has to ask.
+    fn opened_by_rule(&self, queued: &Queued<Link>, choices: &[Choice]) -> bool {
+        let (delegate, sent) = (self.retain(), queued.clone());
+        let on_end = move |ended| delegate.opening_ended(sent, ended);
+        let on_end = main_thread::relay(on_end, self.mtm());
+        let opened = queued.link.opened_by_rule(choices, on_end);
+        if opened {
+            self.ivars().queue.borrow_mut().started();
+        }
         opened
     }
 
-    /// The program a rule started for `url` has ended. A link it failed to
+    /// The program a rule started for `sent` has ended. A link it failed to
     /// hand over gets the picker after all, before those that came later.
-    fn opening_ended(&self, url: String, ended: Result<(), String>) {
-        let links = self.ivars();
-        links.opening.set(links.opening.get() - 1);
-        if let Err(why) = ended {
-            eprintln!("doorman: {why}");
-            let asking = Link::for_the_picker(url);
-            links.waiting.borrow_mut().push_front(asking);
+    fn opening_ended(&self, mut sent: Queued<Link>, ended: Result<(), String>) {
+        let queue = &self.ivars().queue;
+        match ended {
+            Ok(()) => queue.borrow_mut().opened(),
+            Err(why) => {
+                eprintln!("doorman: {why}");
+                sent.link.ask_for_picker();
+                queue.borrow_mut().failed(sent);
+            }
         }
-        // A picker that is up works through the links when it is done.
-        if !links.picking.get() {
-            self.work_through_waiting_links(quit::when_idle);
-        }
+        // Nothing while a picker is up: it works through them when it is done.
+        self.work_through_waiting_links(quit::when_idle);
     }
 
-    fn next_link(&self) -> Option<Link> {
-        self.ivars().waiting.borrow_mut().pop_front()
+    fn next_link(&self) -> Option<Queued<Link>> {
+        self.ivars().queue.borrow_mut().take_next()
     }
 
     fn show_picker(&self, url: &str, choices: Vec<Choice>) {
-        self.ivars().picking.set(true);
+        self.ivars().queue.borrow_mut().picker_shown();
         let delegate = self.retain();
         let on_finish = Box::new(move || delegate.picker_finished());
         let picker = Picker::show(url, choices, on_finish, self.mtm());
@@ -160,7 +160,7 @@ impl Delegate {
     }
 
     fn picker_finished(&self) {
-        self.ivars().picking.set(false);
+        self.ivars().queue.borrow_mut().picker_gone();
         // Links that came while the picker was up are in the queue by now.
         self.work_through_waiting_links(quit::now);
     }
