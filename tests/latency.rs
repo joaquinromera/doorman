@@ -20,6 +20,14 @@ const RULES_BUDGET: Duration = Duration::from_millis(5);
 
 #[test]
 fn discovery_finishes_within_its_budget() {
+    // A link mostly finds Doorman closed, so the first search has to be quick
+    // too, and it is the one that first asks other programs anything.
+    let first = time(&mut || drop(all_choices()));
+    println!("discovery at first: {first:?}");
+    assert!(
+        first < DISCOVERY_BUDGET,
+        "discovery took {first:?} at first, budget {DISCOVERY_BUDGET:?}"
+    );
     let median = median_of(15, || drop(all_choices()));
     println!("discovery median: {median:?}");
     assert!(
