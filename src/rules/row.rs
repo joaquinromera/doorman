@@ -31,14 +31,9 @@ impl RowName {
 
     /// Why the panel asks, and the rows there are to name instead.
     fn no_single_row(&self, found: usize, choices: &[Choice]) -> String {
-        let rows: Vec<_> = choices.iter().map(|c| Self::of(c).to_string()).collect();
+        let rows: Vec<_> = choices.iter().map(Choice::name).collect();
         let rows = rows.join(", ");
         format!("a rule needs one row named {self}, there are {found}; the rows are {rows}")
-    }
-
-    fn of(choice: &Choice) -> Self {
-        let (browser, profile) = (choice.browser.clone(), choice.profile.clone());
-        Self { browser, profile }
     }
 }
 

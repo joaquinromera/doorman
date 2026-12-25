@@ -42,7 +42,7 @@ menu, less those the tabs database no longer has. Still missing:
   and is not listed under the new one; a new profile is not listed either.
   Opening Safari fixes both at the next link.
 - Without Full Disk Access nothing can be checked, and a removed or renamed
-  profile stays listed, with a row that opens nothing.
+  profile stays listed, with a row that opens Safari outside the profile.
 
 ## Rules that skip the panel
 

@@ -35,9 +35,9 @@ names no row or a name that two rows share (later rules are not tried). It
 also shows, a moment after the click, when the rule's browser cannot be
 opened, as with one that is damaged or being replaced by an update: macOS
 refuses to open its app, or on Linux its program ends with an error within
-three seconds. What goes wrong
-inside Safari stays with Safari: a profile's link then opens outside the
-profile and says so, and a private one only says so.
+three seconds. A link that Safari cannot open in its profile opens outside
+it, and says so; only one that Safari cannot open at all, or not in a
+private window, asks again.
 
 To get the panel although a rule matches, hold Option on macOS until it
 appears, then let go: while Option is down the panel only takes clicks. On
