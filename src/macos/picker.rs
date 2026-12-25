@@ -3,7 +3,7 @@
 
 use super::{
     drag::{self, Drag},
-    row,
+    main_thread, row,
     rows::Rows,
     shortcut,
     views::PickerViews,
@@ -31,8 +31,18 @@ pub struct State {
     rows: Rows,
     drag: Drag,
     finished: Cell<bool>,
-    on_pick: Box<dyn Fn(&Choice)>,
-    on_finish: Box<dyn Fn()>,
+    answers: Answers,
+}
+
+/// What the picker asks of the app, and tells it.
+pub struct Answers {
+    /// Open the link with what was picked.
+    pub on_pick: Box<dyn Fn(&Choice)>,
+    /// The picker is gone, picked or not.
+    pub on_finish: Box<dyn Fn()>,
+    /// Whether a browser may come forward by itself now. The keyboard is then
+    /// no sign that the user left the picker.
+    pub browser_may_come: Box<dyn Fn() -> bool>,
 }
 
 define_class!(
@@ -70,7 +80,11 @@ define_class!(
     unsafe impl NSWindowDelegate for Picker {
         #[unsafe(method(windowDidResignKey:))]
         fn lost_focus(&self, _notification: &NSNotification) {
-            self.finish(None);
+            if (self.ivars().answers.browser_may_come)() {
+                self.take_keyboard_back();
+            } else {
+                self.finish(None);
+            }
         }
     }
 
@@ -93,13 +107,11 @@ define_class!(
 );
 
 impl Picker {
-    /// Show the picker for `url`; `on_pick` opens it with what is picked, if
-    /// anything is, and `on_finish` runs once the picker is gone.
+    /// Show the picker for `url`.
     pub fn show(
         url: &str,
         choices: Vec<Choice>,
-        on_pick: Box<dyn Fn(&Choice)>,
-        on_finish: Box<dyn Fn()>,
+        answers: Answers,
         mtm: MainThreadMarker,
     ) -> Retained<Self> {
         let views = PickerViews::new(url, mtm);
@@ -113,8 +125,7 @@ impl Picker {
             rows,
             drag: Drag::default(),
             finished,
-            on_pick,
-            on_finish,
+            answers,
         };
         let this: Retained<Self> =
             unsafe { msg_send![super(Self::alloc(mtm).set_ivars(state)), init] };
@@ -192,6 +203,19 @@ impl Picker {
         row
     }
 
+    /// Bring the panel forward again, unless it is gone by then: at the next
+    /// turn, once the browser that took the keyboard has it.
+    fn take_keyboard_back(&self) {
+        let picker = self.retain();
+        let bring_back = move |()| {
+            let state = picker.ivars();
+            if !state.finished.get() {
+                state.views.bring_to_front();
+            }
+        };
+        main_thread::relay(bring_back, self.mtm())(());
+    }
+
     /// Hand over the chosen choice, if any, then go away; only the first call
     /// counts, since hiding the panel also reports it lost focus.
     fn finish(&self, choice: Option<usize>) {
@@ -199,11 +223,11 @@ impl Picker {
             return;
         }
         if let Some(i) = choice {
-            (self.ivars().on_pick)(&self.ivars().choices.borrow()[i]);
+            (self.ivars().answers.on_pick)(&self.ivars().choices.borrow()[i]);
         }
         // A row still held stays where it was dragged to.
         self.ivars().drag.put_down(&self.ivars().rows, self);
         self.ivars().views.panel.orderOut(None);
-        (self.ivars().on_finish)();
+        (self.ivars().answers.on_finish)();
     }
 }

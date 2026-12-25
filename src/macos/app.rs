@@ -3,7 +3,13 @@
 //! when none are left. It stays until each browser has its link: one that a
 //! browser fails to open gets the picker, again if it was picked there.
 
-use super::{early_choices::EarlyChoices, link::Link, main_thread, picker::Picker, quit, sender};
+use super::{
+    early_choices::EarlyChoices,
+    link::Link,
+    main_thread,
+    picker::{Answers, Picker},
+    quit, sender,
+};
 use doorman::{
     choice::Choice,
     launch,
@@ -17,12 +23,21 @@ use objc2::{
 };
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate};
 use objc2_foundation::{NSArray, NSNotification, NSObject, NSObjectProtocol, NSURL};
-use std::{cell::RefCell, thread::JoinHandle};
+use std::{
+    cell::{Cell, RefCell},
+    thread::JoinHandle,
+    time::{Duration, Instant},
+};
+
+/// How long after its program ended a browser may still come forward.
+const TIME_TO_COME_FORWARD: Duration = Duration::from_secs(1);
 
 #[derive(Default)]
 pub struct Links {
     choices: EarlyChoices,
     queue: RefCell<LinkQueue<Link>>,
+    /// When a program that hands a link to its browser last ended.
+    last_end: Cell<Option<Instant>>,
     /// Kept until the app quits, so none is freed while its panel calls it.
     pickers: RefCell<Vec<Retained<Picker>>>,
 }
@@ -141,6 +156,7 @@ impl Delegate {
     /// over gets the picker, before those that came later.
     fn opening_ended(&self, mut sent: Queued<Link>, ended: Result<(), String>) {
         let queue = &self.ivars().queue;
+        self.ivars().last_end.set(Some(Instant::now()));
         match ended {
             Ok(()) => queue.borrow_mut().opened(),
             Err(why) => {
@@ -153,26 +169,41 @@ impl Delegate {
         self.work_through_waiting_links(quit::when_idle);
     }
 
+    /// Whether a browser given a link may come forward by itself, now or in a
+    /// moment.
+    fn browser_may_come(&self) -> bool {
+        let links = self.ivars();
+        let just_ended = |end: Instant| end.elapsed() < TIME_TO_COME_FORWARD;
+        links.queue.borrow().is_opening() || links.last_end.get().is_some_and(just_ended)
+    }
+
     fn next_link(&self) -> Option<Queued<Link>> {
         self.ivars().queue.borrow_mut().take_next()
     }
 
     fn show_picker(&self, queued: Queued<Link>, choices: Vec<Choice>) {
         self.ivars().queue.borrow_mut().picker_shown();
-        let delegate = self.retain();
-        // At the next turn: a picker also ends as Doorman loses the keyboard
-        // to another app, and one shown in that same moment never gets it.
-        let on_finish = move || {
-            let next = delegate.retain();
-            let finished = move |()| next.picker_finished();
-            main_thread::relay(finished, delegate.mtm())(());
-        };
-        let on_finish = Box::new(on_finish);
-        let (delegate, url) = (self.retain(), queued.link.url.clone());
-        let on_pick = Box::new(move |choice: &Choice| delegate.open_picked(&queued, choice));
-        let picker = Picker::show(&url, choices, on_pick, on_finish, self.mtm());
+        let url = queued.link.url.clone();
+        let picker = Picker::show(&url, choices, self.answers(queued), self.mtm());
         timing::mark("panel shown");
         self.ivars().pickers.borrow_mut().push(picker);
+    }
+
+    /// What the picker for `queued` asks and tells.
+    fn answers(&self, queued: Queued<Link>) -> Answers {
+        let [picked, gone, asked] = [(); 3].map(|()| self.retain());
+        // At the next turn: a picker also ends as Doorman loses the keyboard
+        // to another app, and one shown in that same moment never gets it.
+        let finish_later = move || {
+            let delegate = gone.retain();
+            let finish = move |()| delegate.picker_finished();
+            main_thread::relay(finish, gone.mtm())(());
+        };
+        Answers {
+            on_pick: Box::new(move |choice| picked.open_picked(&queued, choice)),
+            on_finish: Box::new(finish_later),
+            browser_may_come: Box::new(move || asked.browser_may_come()),
+        }
     }
 
     fn picker_finished(&self) {
