@@ -4,9 +4,9 @@ Each step below is one we hit setting it up; skipping one fails silently,
 so the symptom of each is listed.
 
 1. **Install.** Download `Doorman.dmg` from the latest release that has it,
-   open it, and drag Doorman to Applications. Or build it
-   [from source](#from-source). If you have an older one in ~/Applications,
-   move it to the Trash first: with two, macOS may start either.
+   open it, and drag Doorman to Applications. If you have an older one in
+   ~/Applications, move it to the Trash first: with two, macOS may start
+   either. Or build it [from source](#from-source).
 
 2. **Open it once.** macOS blocks it, since it is not signed by a registered
    developer. Close the warning without moving Doorman to the Trash. Then,
@@ -68,7 +68,8 @@ release has a signature of its own, so expect this after an update.
    the build is signed ad hoc, the signature changes on every rebuild, and
    every permission above has to be granted again.
 
-2. **Build and install.**
+2. **Build and install.** Here too, move an older one in ~/Applications to
+   the Trash first.
 
    ```sh
    scripts/bundle-macos.sh
