@@ -9,8 +9,11 @@
   then a Private row. A profile link opens as a tab in that profile's window
   in front, if one is open and Safari is in English. Otherwise, since Safari
   has no way to launch a profile or a private window, Doorman clicks its File
-  menu for you. Doorman reads that menu while Safari is open and remembers it
-  for when Safari is closed; until then there is only a plain Safari row. A
+  menu for you. Doorman lists the profiles that menu had when it last read
+  it, and reads it again at each link while Safari is open. So a new profile
+  shows from the second link on, and one just renamed may open its first link
+  outside the profile, which a notification says. Before the first read there
+  is only a plain Safari row. A
   private window is recognised by its English title, so with Safari in
   another language it opens without the link. With Full Disk Access each
   profile row shows the profile's symbol, and profiles removed while Safari

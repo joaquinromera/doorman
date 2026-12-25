@@ -1,6 +1,6 @@
 //! Safari's File > New Window submenu, read in-process through the
-//! Accessibility API: a few milliseconds, where asking System Events through
-//! osascript took about 200.
+//! Accessibility API: some 50 ms the first time a process asks and a few
+//! after that, where asking System Events through osascript took about 200.
 
 use objc2_app_kit::NSRunningApplication;
 use objc2_application_services::{AXError, AXUIElement};

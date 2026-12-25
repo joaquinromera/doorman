@@ -5,33 +5,40 @@ use crate::{
     choice::{Choice, Picture, Target},
     safari_memory, safari_menu, safari_profiles,
 };
-use std::{collections::HashMap, path::Path};
+use std::{collections::HashMap, path::Path, thread};
 
 const SAFARI_APP: &str = "/Applications/Safari.app";
 
 /// One choice per Safari profile, showing its symbol from `profiles` (by
 /// title), or a plain Safari choice without profiles, then a private
-/// window. The menu last read is kept in `memory` for when Safari is closed,
-/// and then only the profiles still in `profiles` are offered.
+/// window. The menu is the one last read, kept in `memory`, less the profiles
+/// gone from `profiles`; it is read again on the side, for the next link.
 pub fn choices(profiles: &HashMap<String, Option<String>>, memory: &Path) -> Vec<Choice> {
-    let menu = offered_menu(safari_menu::profile_items(), memory, profiles);
+    let menu = offered_menu(memory, profiles, safari_menu::profile_items);
     choices_for(menu.as_deref(), profiles)
 }
 
-/// The menu read `live`, or else the one remembered in `memory` less the
-/// profiles gone from `profiles`: a live read is the truth.
+/// The menu remembered in `memory` less the profiles gone from `profiles`,
+/// with what `read` finds remembered in its place soon after. Only without
+/// one remembered is it worth waiting for `read`.
 fn offered_menu(
-    live: Option<Vec<String>>,
     memory: &Path,
     profiles: &HashMap<String, Option<String>>,
+    read: fn() -> Option<Vec<String>>,
 ) -> Option<Vec<String>> {
-    let remembered = live.is_none();
-    let menu = safari_memory::latest(live, memory)?;
-    Some(if remembered {
-        safari_profiles::still_listed(menu, profiles)
-    } else {
-        menu
-    })
+    let remembered = safari_memory::recall(memory);
+    let file = memory.to_owned();
+    let read_again = move || {
+        let live = read();
+        live.inspect(|items| safari_memory::remember(items, &file))
+    };
+    match remembered {
+        Some(menu) => {
+            thread::spawn(read_again);
+            Some(safari_profiles::still_listed(menu, profiles))
+        }
+        None => read_again(),
+    }
 }
 
 /// The choices for the profile menu's `items`. Without a menu ever read,
@@ -149,6 +156,10 @@ fn window_prefix(menu_item: &str, names: &[&str]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{
+        path::PathBuf,
+        time::{Duration, Instant},
+    };
 
     #[test]
     fn offers_each_profile_or_plain_safari_then_a_private_window() {
@@ -224,19 +235,58 @@ mod tests {
         assert_eq!(pictures, expected);
     }
 
-    #[test]
-    fn drops_remembered_profiles_no_longer_listed_only_when_safari_is_unread() {
-        let dir = std::env::temp_dir().join(format!("doorman-stale-{}", std::process::id()));
-        let memory = dir.join("safari-profiles.json");
+    /// What the menu read holds in the tests below.
+    fn live_menu() -> Option<Vec<String>> {
         let items = ["New Personal Window", "New Work Window", "New Music Window"];
-        let items = items.map(String::from).to_vec();
+        Some(items.map(String::from).to_vec())
+    }
+
+    /// A memory of its own for one test, in a folder to remove after it.
+    fn memory(test: &str) -> (PathBuf, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("doorman-{test}-{}", std::process::id()));
+        let memory = dir.join("safari-profiles.json");
+        (dir, memory)
+    }
+
+    #[test]
+    fn waits_for_the_menu_only_when_none_was_ever_read() {
+        let (dir, memory) = memory("first-menu");
+        let none = HashMap::new();
+        assert_eq!(offered_menu(&memory, &none, || None), None);
+        assert_eq!(offered_menu(&memory, &none, live_menu), live_menu());
+        // Safari is open, and too busy to answer in time.
+        let busy = || {
+            thread::sleep(Duration::from_secs(10));
+            None
+        };
+        assert_eq!(offered_menu(&memory, &none, busy), live_menu());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn has_the_menu_as_it_is_now_for_the_next_link() {
+        let (dir, memory) = memory("next-menu");
+        let (none, old) = (HashMap::new(), vec!["New Work Window".to_string()]);
+        safari_memory::remember(&old, &memory);
+        assert_eq!(offered_menu(&memory, &none, live_menu), Some(old));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while safari_memory::recall(&memory) != live_menu() {
+            assert!(Instant::now() < deadline, "the menu read is remembered");
+            thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(offered_menu(&memory, &none, || None), live_menu());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn drops_remembered_profiles_that_are_no_longer_listed() {
+        let (dir, memory) = memory("stale");
+        safari_memory::remember(&live_menu().unwrap(), &memory);
         let profiles = [("".into(), None), ("Music".into(), None)].into();
-        let live = offered_menu(Some(items.clone()), &memory, &profiles);
-        assert_eq!(live, Some(items.clone()));
-        let closed = offered_menu(None, &memory, &profiles).unwrap();
-        assert_eq!(closed, ["New Personal Window", "New Music Window"]);
+        let offered = offered_menu(&memory, &profiles, || None).unwrap();
+        assert_eq!(offered, ["New Personal Window", "New Music Window"]);
         // The memory itself is left whole.
-        assert_eq!(safari_memory::latest(None, &memory), Some(items));
+        assert_eq!(safari_memory::recall(&memory), live_menu());
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
