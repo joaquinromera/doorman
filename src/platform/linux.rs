@@ -15,7 +15,7 @@ pub fn rules_file() -> PathBuf {
 /// new profiles show up without a restart.
 pub fn all_choices() -> Vec<Choice> {
     let home = PathBuf::from(env::var_os("HOME").unwrap_or_default());
-    let packaged = chromium::choices(chromium::BROWSERS, Path::new("/usr/bin"), &config_dir());
+    let packaged = chromium::packaged_choices(Path::new("/usr/bin"), &config_dir());
     let snap_bin = Path::new("/snap/bin");
     let snaps = chromium::choices_installed_as("snap", chromium::SNAPS, snap_bin, &home);
     let found = [packaged, snaps, flatpak_choices(&home)];

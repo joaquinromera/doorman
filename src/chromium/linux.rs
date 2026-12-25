@@ -2,7 +2,7 @@
 
 use super::Browser;
 use crate::choice::{Choice, Target};
-use std::path::Path;
+use std::{fs::File, io::Read, path::Path, slice};
 
 pub const BROWSERS: &[Browser] = &[
     Browser {
@@ -98,6 +98,26 @@ fn flatpak_target(app: &str, flags: &[&str]) -> Target {
 
 fn owned(flags: &[&str]) -> Vec<String> {
     flags.iter().map(|&flag| flag.into()).collect()
+}
+
+/// The choices of the browsers that have a command of their own in
+/// `applications`, where packages put them.
+pub fn packaged_choices(applications: &Path, app_data: &Path) -> Vec<Choice> {
+    let packaged = |b: &&Browser| {
+        b.find_in(applications)
+            .is_some_and(|app| !starts_a_snap(&app))
+    };
+    let choices = |b| super::choices(slice::from_ref(b), applications, app_data);
+    BROWSERS.iter().filter(packaged).flat_map(choices).collect()
+}
+
+/// Whether the command at `app` is a script that runs a snap, which has rows
+/// of its own. Ubuntu's chromium-browser package is only that, and says so in
+/// its first lines.
+fn starts_a_snap(app: &Path) -> bool {
+    let mut start = Vec::new();
+    let read = File::open(app).and_then(|file| file.take(1024).read_to_end(&mut start));
+    read.is_ok() && String::from_utf8_lossy(&start).contains("/snap/bin/")
 }
 
 /// The choices of `browsers` installed some other `way` than as a package,
