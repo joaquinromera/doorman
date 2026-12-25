@@ -4,6 +4,7 @@
 use super::{
     panel::{self, Panel},
     row,
+    scrolled_rows::ScrolledRows,
 };
 use objc2::{MainThreadMarker, MainThreadOnly, rc::Retained};
 use objc2_app_kit::{
@@ -17,6 +18,8 @@ pub struct PickerViews {
     pub search: Retained<NSTextField>,
     /// Holds the rows; the picker swaps them as the search changes.
     pub rows: Retained<NSStackView>,
+    /// Shows as many of the rows as may show at once.
+    pub scrolled_rows: ScrolledRows,
     /// Everything inside the glass, which the panel sizes itself to.
     content: Retained<NSStackView>,
 }
@@ -25,30 +28,38 @@ impl PickerViews {
     pub fn new(url: &str, mtm: MainThreadMarker) -> Self {
         let search = search_field(mtm);
         let rows = vertical_stack(2.0, mtm);
+        // As wide as the rows and the margin after them, where the scroller goes.
+        let scrolled_rows = ScrolledRows::new(rows.clone(), panel::WIDTH - 12.0, mtm);
         let content = vertical_stack(10.0, mtm);
         content.setEdgeInsets(NSEdgeInsets {
             top: 18.0,
             left: 12.0,
             bottom: 12.0,
-            right: 12.0,
+            right: 0.0,
         });
         content.addArrangedSubview(&search_bar(&search, mtm));
         content.addArrangedSubview(&link_label(url, mtm));
         content.addArrangedSubview(&divider(mtm));
-        content.addArrangedSubview(&rows);
+        content.addArrangedSubview(scrolled_rows.view());
         let panel = Panel::new(&content, mtm);
         Self {
             panel,
             search,
             rows,
+            scrolled_rows,
             content,
         }
     }
 
-    /// Size the panel to what is in it, on the screen under the pointer.
+    /// Size the panel to what is in it, on the screen under the pointer,
+    /// with no more rows showing than the screen has room for.
     pub fn fit(&self) {
         let screen = panel::visible_under_pointer(self.panel.mtm());
-        self.panel.place(self.content.fittingSize().height, screen);
+        let others = self.content.fittingSize().height - self.scrolled_rows.height();
+        self.scrolled_rows
+            .fit(panel::room_below_top(screen) - others);
+        self.panel
+            .place(others + self.scrolled_rows.height(), screen);
     }
 
     /// Show the panel over every app, with the keyboard in the search field.

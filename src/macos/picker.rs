@@ -48,6 +48,7 @@ define_class!(
         #[unsafe(method(controlTextDidChange:))]
         fn search_changed(&self, _notification: &NSNotification) {
             self.show_matching_rows();
+            self.ivars().views.scrolled_rows.scroll_to_top();
         }
 
         #[unsafe(method(control:textView:doCommandBySelector:))]
@@ -118,6 +119,7 @@ impl Picker {
             unsafe { msg_send![super(Self::alloc(mtm).set_ivars(state)), init] };
         this.listen_to_views();
         this.show_matching_rows();
+        this.ivars().views.scrolled_rows.scroll_to_top();
         timing::mark("rows built");
         this.ivars().views.bring_to_front();
         this

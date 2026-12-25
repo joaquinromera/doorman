@@ -11,6 +11,7 @@ mod picker;
 mod quit;
 mod row;
 mod rows;
+mod scrolled_rows;
 mod sender;
 mod shortcut;
 mod views;

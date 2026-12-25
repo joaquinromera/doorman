@@ -36,7 +36,8 @@ impl Rows {
         self.highlight(0);
     }
 
-    /// Move the highlight one row down or up, staying within the rows.
+    /// Move the highlight one row down or up, staying within the rows, and
+    /// scroll no further than it takes to show it.
     pub fn move_highlight(&self, down: bool) {
         let current = self.highlighted.get();
         self.highlight(if down {
@@ -44,6 +45,9 @@ impl Rows {
         } else {
             current.saturating_sub(1)
         });
+        if let Some((row, _)) = self.shown.borrow().get(self.highlighted.get()) {
+            row.scrollRectToVisible(row.bounds());
+        }
     }
 
     pub fn highlighted_choice(&self) -> Option<usize> {
