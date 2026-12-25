@@ -2,6 +2,7 @@
 
 mod app;
 mod avatar;
+mod default_browser;
 mod drag;
 mod early_choices;
 mod lifted;

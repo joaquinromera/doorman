@@ -4,6 +4,7 @@
 //! browser fails to open gets the picker, again if it was picked there.
 
 use super::{
+    default_browser,
     early_choices::EarlyChoices,
     link::Link,
     main_thread,
@@ -54,8 +55,12 @@ define_class!(
 
         // Lets `doorman <url>` try the picker from a terminal.
         #[unsafe(method(applicationDidFinishLaunching:))]
-        fn did_finish_launching(&self, _notification: &NSNotification) {
+        fn did_finish_launching(&self, notification: &NSNotification) {
             self.take_links(std::env::args().skip(1), None);
+            let no_links = self.ivars().queue.borrow().is_done();
+            if no_links && default_browser::opened_by_itself(notification) {
+                self.offer_to_be_default_browser();
+            }
         }
 
         #[unsafe(method(application:openURLs:))]
@@ -76,6 +81,17 @@ impl Delegate {
             ..Links::default()
         });
         unsafe { msg_send![super(this), init] }
+    }
+
+    /// Quits once answered, unless links came meanwhile: their end quits.
+    fn offer_to_be_default_browser(&self) {
+        let delegate = self.retain();
+        let quit_if_done = move |()| {
+            if delegate.ivars().queue.borrow().is_done() {
+                quit::when_idle(delegate.mtm());
+            }
+        };
+        default_browser::offer(quit_if_done, self.mtm());
     }
 
     /// Queue the links that can be browsed and, unless a picker is up, work
