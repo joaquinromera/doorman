@@ -3,12 +3,12 @@
 
 use super::{
     drag::{self, Drag},
-    row,
+    main_thread, row,
     rows::Rows,
     shortcut,
     views::PickerViews,
 };
-use doorman::{choice::Choice, launch, timing};
+use doorman::{choice::Choice, timing};
 use objc2::{
     DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send,
     rc::Retained,
@@ -26,13 +26,23 @@ use std::cell::{Cell, RefCell};
 mod reorder;
 
 pub struct State {
-    url: String,
     choices: RefCell<Vec<Choice>>,
     views: PickerViews,
     rows: Rows,
     drag: Drag,
     finished: Cell<bool>,
-    on_finish: Box<dyn Fn()>,
+    answers: Answers,
+}
+
+/// What the picker asks of the app, and tells it.
+pub struct Answers {
+    /// Open the link with what was picked.
+    pub on_pick: Box<dyn Fn(&Choice)>,
+    /// The picker is gone, picked or not.
+    pub on_finish: Box<dyn Fn()>,
+    /// Whether the keyboard went to a browser that was just given another
+    /// link, and not where the user went.
+    pub browser_came: Box<dyn Fn() -> bool>,
 }
 
 define_class!(
@@ -70,7 +80,10 @@ define_class!(
     unsafe impl NSWindowDelegate for Picker {
         #[unsafe(method(windowDidResignKey:))]
         fn lost_focus(&self, _notification: &NSNotification) {
-            self.finish(None);
+            // At the next turn, once the app that took it is the one in front.
+            let picker = self.retain();
+            let lost = move |()| picker.keyboard_lost();
+            main_thread::relay(lost, self.mtm())(());
         }
     }
 
@@ -93,27 +106,25 @@ define_class!(
 );
 
 impl Picker {
-    /// Show the picker for `url`; `on_finish` runs once it is gone, picked
-    /// or not.
+    /// Show the picker for `url`.
     pub fn show(
         url: &str,
         choices: Vec<Choice>,
-        on_finish: Box<dyn Fn()>,
+        answers: Answers,
         mtm: MainThreadMarker,
     ) -> Retained<Self> {
         let views = PickerViews::new(url, mtm);
         timing::mark("views built");
         let rows = Rows::new(views.rows.clone());
-        let (url, finished) = (url.into(), Cell::new(false));
+        let finished = Cell::new(false);
         let choices = RefCell::new(choices);
         let state = State {
-            url,
             choices,
             views,
             rows,
             drag: Drag::default(),
             finished,
-            on_finish,
+            answers,
         };
         let this: Retained<Self> =
             unsafe { msg_send![super(Self::alloc(mtm).set_ivars(state)), init] };
@@ -191,25 +202,32 @@ impl Picker {
         row
     }
 
-    /// Open the chosen choice, if any, then go away; only the first call
+    /// Go away if the user went to another app, or take the keyboard back from
+    /// a browser that only came forward for its link.
+    fn keyboard_lost(&self) {
+        let state = self.ivars();
+        if state.finished.get() {
+            return;
+        }
+        if (state.answers.browser_came)() {
+            state.views.bring_to_front();
+        } else {
+            self.finish(None);
+        }
+    }
+
+    /// Hand over the chosen choice, if any, then go away; only the first call
     /// counts, since hiding the panel also reports it lost focus.
     fn finish(&self, choice: Option<usize>) {
         if self.ivars().finished.replace(true) {
             return;
         }
         if let Some(i) = choice {
-            self.launch(i);
+            (self.ivars().answers.on_pick)(&self.ivars().choices.borrow()[i]);
         }
         // A row still held stays where it was dragged to.
         self.ivars().drag.put_down(&self.ivars().rows, self);
         self.ivars().views.panel.orderOut(None);
-        (self.ivars().on_finish)();
-    }
-
-    fn launch(&self, choice: usize) {
-        let choice = &self.ivars().choices.borrow()[choice];
-        if let Err(error) = launch::open(&choice.target, &self.ivars().url) {
-            eprintln!("doorman: could not open {}: {error}", choice.title());
-        }
+        (self.ivars().answers.on_finish)();
     }
 }

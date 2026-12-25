@@ -21,6 +21,9 @@
 - macOS: a link was lost when the browser of its rule failed to open it.
 - macOS: with many rows, dragging one lagged behind the pointer.
 - macOS: a row dragged fast past the last one landed short of it.
+- macOS: a link was lost when the browser picked for it failed to open it.
+- macOS: a browser just opened closed the picker of the next link.
+- macOS: a picker shown after another was left for another app got stuck.
 - macOS: with many rows the panel ran off the bottom of the screen.
 - macOS: ⌘ and a digit opened nothing with Caps Lock on or from the keypad.
 - ⌘ or Ctrl and a digit opened nothing on keyboards whose digits need Shift.

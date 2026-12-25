@@ -28,22 +28,21 @@ impl Link {
         }
     }
 
-    /// Have the picker ask from now on: the browser a rule gave it to failed.
+    /// Have the picker ask from now on: the browser it was given to failed.
     pub fn ask_for_picker(&mut self) {
         self.asks_for_picker = true;
     }
 
     /// Open it as the rules say; `on_exit` then hears, from another thread,
-    /// how the program that hands it to the browser ended. False when the
-    /// picker has to ask.
-    pub fn opened_by_rule(
+    /// how the program that hands it to the browser ended. The row it opens
+    /// with, or none when the picker has to ask.
+    pub fn open_by_rule<'a>(
         &self,
-        choices: &[Choice],
+        choices: &'a [Choice],
         on_exit: impl FnOnce(Result<(), String>) + Send + 'static,
-    ) -> bool {
+    ) -> Option<&'a Choice> {
         let (file, sender) = (doorman::rules_file(), self.sender.as_ref());
-        let by_rule =
-            || rules::open_by_rule_then(&file, &self.url, sender, choices, on_exit).is_some();
-        !self.asks_for_picker && by_rule()
+        let by_rule = || rules::open_by_rule_then(&file, &self.url, sender, choices, on_exit);
+        (!self.asks_for_picker).then(by_rule).flatten()
     }
 }

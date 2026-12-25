@@ -3,6 +3,7 @@
 mod app;
 mod avatar;
 mod drag;
+mod early_choices;
 mod lifted;
 mod link;
 mod main_thread;

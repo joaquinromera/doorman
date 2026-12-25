@@ -1,12 +1,19 @@
 //! The macOS app: takes the links Launch Services hands to the default
 //! browser, opens each by rule or shows a picker for it, in turn, and quits
-//! when none are left. It stays until the browser of each rule has the link:
-//! one that fails to open it gets the picker after all.
+//! when none are left. It stays until each browser has its link: one that a
+//! browser fails to open gets the picker, again if it was picked there.
 
-use super::{link::Link, main_thread, picker::Picker, quit, sender};
+use super::{
+    early_choices::EarlyChoices,
+    link::Link,
+    main_thread,
+    picker::{Answers, Picker},
+    quit, sender,
+};
 use doorman::{
     choice::Choice,
     launch,
+    launched::Launched,
     link_queue::{LinkQueue, Queued},
     rules::Sender,
     timing,
@@ -19,11 +26,13 @@ use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSApplicationD
 use objc2_foundation::{NSArray, NSNotification, NSObject, NSObjectProtocol, NSURL};
 use std::{cell::RefCell, thread::JoinHandle};
 
+mod opening;
+
 #[derive(Default)]
 pub struct Links {
-    /// The search started at launch, for the first link.
-    early_choices: RefCell<Option<JoinHandle<Vec<Choice>>>>,
+    choices: EarlyChoices,
     queue: RefCell<LinkQueue<Link>>,
+    launched: RefCell<Launched>,
     /// Kept until the app quits, so none is freed while its panel calls it.
     pickers: RefCell<Vec<Retained<Picker>>>,
 }
@@ -62,23 +71,11 @@ define_class!(
 
 impl Delegate {
     fn new(early_choices: JoinHandle<Vec<Choice>>, mtm: MainThreadMarker) -> Retained<Self> {
-        let early_choices = RefCell::new(Some(early_choices));
         let this = Self::alloc(mtm).set_ivars(Links {
-            early_choices,
+            choices: EarlyChoices::from_search(early_choices),
             ..Links::default()
         });
         unsafe { msg_send![super(this), init] }
-    }
-
-    /// The browsers and profiles found at launch for the first link, found
-    /// again for later ones so they see profiles added since.
-    fn choices(&self) -> Vec<Choice> {
-        let early = self
-            .ivars()
-            .early_choices
-            .take()
-            .and_then(|search| search.join().ok());
-        early.unwrap_or_else(doorman::all_choices)
     }
 
     /// Queue the links that can be browsed and, unless a picker is up, work
@@ -104,10 +101,12 @@ impl Delegate {
         // Found once: nothing changes between links opened back to back.
         let mut found = None;
         while let Some(queued) = self.next_link() {
-            let choices = found.take().unwrap_or_else(|| self.choices());
+            let choices = found
+                .take()
+                .unwrap_or_else(|| self.ivars().choices.or_newer());
             timing::mark("choices found");
             if !self.opened_by_rule(&queued, &choices) {
-                return self.show_picker(&queued.link.url, choices);
+                return self.show_picker(queued, choices);
             }
             found = Some(choices);
         }
@@ -117,52 +116,44 @@ impl Delegate {
         }
     }
 
-    /// Open the link of `queued` as the rules say, and stay to hear whether
-    /// its browser got it. False when the picker has to ask.
-    fn opened_by_rule(&self, queued: &Queued<Link>, choices: &[Choice]) -> bool {
-        let (delegate, sent) = (self.retain(), queued.clone());
-        let on_end = move |ended| delegate.opening_ended(sent, ended);
-        let on_end = main_thread::relay(on_end, self.mtm());
-        let opened = queued.link.opened_by_rule(choices, on_end);
-        if opened {
-            self.ivars().queue.borrow_mut().started();
-        }
-        opened
-    }
-
-    /// The program a rule started for `sent` has ended. A link it failed to
-    /// hand over gets the picker after all, before those that came later.
-    fn opening_ended(&self, mut sent: Queued<Link>, ended: Result<(), String>) {
-        let queue = &self.ivars().queue;
-        match ended {
-            Ok(()) => queue.borrow_mut().opened(),
-            Err(why) => {
-                eprintln!("doorman: {why}");
-                sent.link.ask_for_picker();
-                queue.borrow_mut().failed(sent);
-            }
-        }
-        // Nothing while a picker is up: it works through them when it is done.
-        self.work_through_waiting_links(quit::when_idle);
-    }
-
     fn next_link(&self) -> Option<Queued<Link>> {
         self.ivars().queue.borrow_mut().take_next()
     }
 
-    fn show_picker(&self, url: &str, choices: Vec<Choice>) {
+    fn show_picker(&self, queued: Queued<Link>, choices: Vec<Choice>) {
         self.ivars().queue.borrow_mut().picker_shown();
-        let delegate = self.retain();
-        let on_finish = Box::new(move || delegate.picker_finished());
-        let picker = Picker::show(url, choices, on_finish, self.mtm());
+        let url = queued.link.url.clone();
+        let picker = Picker::show(&url, choices, self.answers(queued), self.mtm());
         timing::mark("panel shown");
         self.ivars().pickers.borrow_mut().push(picker);
+    }
+
+    /// What the picker for `queued` asks and tells.
+    fn answers(&self, queued: Queued<Link>) -> Answers {
+        let [picked, gone, asked] = [(); 3].map(|()| self.retain());
+        // At the next turn: a picker also ends as Doorman loses the keyboard
+        // to another app, and one shown in that same moment never gets it.
+        let finish_later = move || {
+            let delegate = gone.retain();
+            let finish = move |()| delegate.picker_finished();
+            main_thread::relay(finish, gone.mtm())(());
+        };
+        Answers {
+            on_pick: Box::new(move |choice| picked.open_picked(&queued, choice)),
+            on_finish: Box::new(finish_later),
+            browser_came: Box::new(move || asked.browser_came()),
+        }
     }
 
     fn picker_finished(&self) {
         self.ivars().queue.borrow_mut().picker_gone();
         // Links that came while the picker was up are in the queue by now.
         self.work_through_waiting_links(quit::now);
+        if !self.ivars().queue.borrow().is_picking() {
+            // Doorman stays to hear how a browser started, and until it goes
+            // or hides, the app in use before does not get the keyboard back.
+            NSApplication::sharedApplication(self.mtm()).hide(None);
+        }
     }
 }
 
