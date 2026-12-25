@@ -12,6 +12,7 @@
 - macOS: with Safari open, the panel waited some 30 ms for Safari's profiles.
 - Linux: the picker could fail to appear, with IBus and without GVfs.
 - Linux: a link was lost when the browser picked for it could not be started.
+- Linux: a link was lost when its browser failed just after it was started.
 - Linux: a picker with no browser or no match to show says so.
 - Linux: with more rows than fit the screen, the search field was off it.
 - Linux: a browser just opened took the keyboard from the next link's picker.

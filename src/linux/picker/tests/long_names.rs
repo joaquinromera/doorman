@@ -12,7 +12,7 @@ fn a_long_name_or_reason_does_not_widen_the_picker() {
     let picker = show_alone(vec![choice("Work", None), choice(&long, None)], || {});
     let short = show_alone(vec![choice("Work", None)], || {});
     assert_eq!(natural_width(&picker), natural_width(&short));
-    picker.show_failure(0, &std::io::Error::other(long));
+    picker.show_failure("Chrome profile Work", &long);
     assert_eq!(natural_width(&picker), natural_width(&short));
     picker.window.close();
     short.window.close();

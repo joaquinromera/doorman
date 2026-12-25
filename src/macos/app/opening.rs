@@ -4,7 +4,11 @@ use super::{
     super::{link::Link, main_thread, quit},
     Delegate, Links,
 };
-use doorman::{choice::Choice, launch, link_queue::Queued};
+use doorman::{
+    choice::Choice,
+    launch::{self, NotOpened},
+    link_queue::Queued,
+};
 use objc2::{DefinedClass, MainThreadOnly, Message};
 use objc2_app_kit::NSWorkspace;
 use std::time::Instant;
@@ -40,7 +44,7 @@ impl Delegate {
     fn hear_the_end(
         &self,
         queued: &Queued<Link>,
-    ) -> impl FnOnce(Result<(), String>) + Send + 'static {
+    ) -> impl FnOnce(Result<(), NotOpened>) + Send + 'static {
         let (delegate, sent) = (self.retain(), queued.clone());
         let on_end = move |ended| delegate.opening_ended(sent, ended);
         main_thread::relay(on_end, self.mtm())
@@ -48,7 +52,7 @@ impl Delegate {
 
     /// The program started for `sent` has ended. A link it failed to hand
     /// over gets the picker, before those that came later.
-    fn opening_ended(&self, mut sent: Queued<Link>, ended: Result<(), String>) {
+    fn opening_ended(&self, mut sent: Queued<Link>, ended: Result<(), NotOpened>) {
         let Links {
             queue, launched, ..
         } = self.ivars();

@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::linux::testing::{application, choice, wait_for_layout};
-use doorman::choice::Target;
+use doorman::{choice::Target, launch};
 use gtk::glib::translate::IntoGlib;
 use std::{
     cell::Cell,
@@ -32,8 +32,16 @@ struct Shown {
 
 /// A picker with no link opened before it.
 fn show_alone(choices: Vec<Choice>, on_finish: impl Fn() + 'static) -> Rc<Picker> {
-    let url = "https://x.example".into();
-    show(&application(), url, choices, Rc::default(), on_finish)
+    let url = "https://x.example";
+    let on_pick = |row: &Choice| launch::open_row_then(row, url, |_| ());
+    show(
+        &application(),
+        url,
+        choices,
+        Rc::default(),
+        on_pick,
+        on_finish,
+    )
 }
 
 fn shown(test: &str) -> Shown {

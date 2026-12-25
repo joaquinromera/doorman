@@ -2,6 +2,7 @@
 
 use doorman::{
     choice::Choice,
+    launch::NotOpened,
     rules::{self, Sender},
 };
 use objc2_app_kit::{NSEvent, NSEventModifierFlags};
@@ -39,7 +40,7 @@ impl Link {
     pub fn open_by_rule<'a>(
         &self,
         choices: &'a [Choice],
-        on_exit: impl FnOnce(Result<(), String>) + Send + 'static,
+        on_exit: impl FnOnce(Result<(), NotOpened>) + Send + 'static,
     ) -> Option<&'a Choice> {
         let (file, sender) = (doorman::rules_file(), self.sender.as_ref());
         let by_rule = || rules::open_by_rule_then(&file, &self.url, sender, choices, on_exit);

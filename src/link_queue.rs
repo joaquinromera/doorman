@@ -1,4 +1,4 @@
-//! The links of the macOS app: those waiting for their turn, the one a picker
+//! The links of the app: those waiting for their turn, the one a picker
 //! is up for, and those handed to a program that may still fail.
 
 /// A link and its place in the order they arrived in, which it keeps when it

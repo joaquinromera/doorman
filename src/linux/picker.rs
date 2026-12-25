@@ -14,7 +14,7 @@ use super::{
     rows::Rows,
     scrolled_rows, views,
 };
-use doorman::{choice::Choice, order};
+use doorman::{choice::Choice, launch::NotOpened, order};
 use gtk::{gdk, glib, prelude::*};
 use std::{
     cell::{Cell, RefCell},
@@ -22,33 +22,38 @@ use std::{
 };
 
 pub struct Picker {
-    url: String,
     choices: RefCell<Vec<Choice>>,
     window: gtk::ApplicationWindow,
     search: gtk::Entry,
     rows: Rows,
     height_limit: HeightLimit,
-    /// The rows just given a link, to which a pick adds its own.
     launches: Rc<Launches>,
+    on_pick: Box<OnPick>,
     on_finish: Box<dyn Fn()>,
     /// Where a new order of the rows goes; tests keep it off the disk.
     keep_order: Cell<fn(&[Choice])>,
 }
 
-/// Show the picker for `url`; `on_finish` runs once something is picked or
-/// the picker is dismissed. The picker takes the keyboard back when one of
-/// `launches` may be why it lost it.
+/// Opens the link with the row picked, or says why its program cannot start.
+type OnPick = dyn Fn(&Choice) -> Result<(), NotOpened>;
+
+/// Show the picker for `url`; `on_pick` opens it with the row picked, and
+/// `on_finish` runs once that is done or the picker is dismissed. The picker
+/// takes the keyboard back when one of `launches`, the rows just given a
+/// link, may be why it lost it.
 pub fn show(
     app: &gtk::Application,
-    url: String,
+    url: &str,
     choices: Vec<Choice>,
     launches: Rc<Launches>,
+    on_pick: impl Fn(&Choice) -> Result<(), NotOpened> + 'static,
     on_finish: impl Fn() + 'static,
 ) -> Rc<Picker> {
     // Before a row looks for its icon.
     input_method::start();
-    let on_finish = Box::new(on_finish);
-    let picker = Rc::new(Picker::new(app, url, choices, launches, on_finish));
+    let (on_pick, on_finish) = (Box::new(on_pick), Box::new(on_finish));
+    let picker = Picker::new(app, url, choices, launches, on_pick, on_finish);
+    let picker = Rc::new(picker);
     events::listen(&picker);
     picker.show_matching_rows();
     picker.window.present();
@@ -59,25 +64,26 @@ pub fn show(
 impl Picker {
     fn new(
         app: &gtk::Application,
-        url: String,
+        url: &str,
         choices: Vec<Choice>,
         launches: Rc<Launches>,
+        on_pick: Box<OnPick>,
         on_finish: Box<dyn Fn()>,
     ) -> Self {
         let (search, rows) = (views::search_entry(), Rows::new());
         let scrolled = scrolled_rows::scrolled(rows.widget());
-        let content = views::content(&search, &url, &scrolled);
+        let content = views::content(&search, url, &scrolled);
         let height_limit = HeightLimit::within_screen(&content, &scrolled);
         let window = views::window(app, &content);
         let choices = RefCell::new(choices);
         Self {
-            url,
             choices,
             window,
             search,
             rows,
             height_limit,
             launches,
+            on_pick,
             on_finish,
             keep_order: Cell::new(doorman::save_order),
         }

@@ -1,8 +1,8 @@
 //! The Linux app: takes the links given to the default browser, opens each
 //! by rule or shows a picker for it, in turn, and quits when none are left.
 
-use super::{links::Links, picker};
-use doorman::{all_choices, choice::Choice};
+use super::{link::Link, links::Links, opening, picker};
+use doorman::{all_choices, choice::Choice, link_queue::Queued};
 use gtk::{gdk, gio, glib, prelude::*};
 use std::{ffi::OsString, path::Path, rc::Rc};
 
@@ -40,27 +40,47 @@ fn url_of(arg: OsString, cwd: &Path) -> Option<String> {
     glib::filename_to_uri(&file, None).ok().map(Into::into)
 }
 
-/// Queue the links that can be browsed and, unless a picker is up, work
-/// through them.
+/// Queue the links that can be browsed, and work through them.
 fn take_links(app: &gtk::Application, links: &Rc<Links>, urls: impl Iterator<Item = String>) {
     links.add(urls);
-    if !links.is_picking() {
-        work_through_waiting_links(app, links);
-    }
+    work_through_waiting_links(app, links);
 }
 
 /// Open the waiting links as the rules say, up to one that needs the picker,
-/// and show it. With none left and no window up, the app quits by itself.
-fn work_through_waiting_links(app: &gtk::Application, links: &Rc<Links>) {
-    if let Some((url, choices)) = links.open_up_to_picker() {
-        show_picker(app, links, url, choices);
+/// and show it. Nothing while a picker is up: it does this when it is done.
+/// With no link left and no window up, the app quits by itself.
+pub fn work_through_waiting_links(app: &gtk::Application, links: &Rc<Links>) {
+    // Found once: nothing changes between links opened back to back.
+    let mut found = None;
+    let next = || links.queue.borrow_mut().take_next();
+    while let Some(queued) = next() {
+        let choices = found.take().unwrap_or_else(links.find_choices);
+        if !opening::opened_by_rule(app, links, &queued, &choices) {
+            return show_picker(app, links, queued, choices);
+        }
+        found = Some(choices);
     }
 }
 
-fn show_picker(app: &gtk::Application, links: &Rc<Links>, url: String, choices: Vec<Choice>) {
+fn show_picker(
+    app: &gtk::Application,
+    links: &Rc<Links>,
+    queued: Queued<Link>,
+    choices: Vec<Choice>,
+) {
+    links.queue.borrow_mut().picker_shown();
     let (next_app, next_links) = (app.clone(), links.clone());
-    let on_finish = move || work_through_waiting_links(&next_app, &next_links);
-    picker::show(app, url, choices, links.launches(), on_finish);
+    let on_finish = move || {
+        next_links.queue.borrow_mut().picker_gone();
+        work_through_waiting_links(&next_app, &next_links);
+    };
+    let Link { url, failure, .. } = queued.link.clone();
+    let (picked_app, picked_links) = (app.clone(), links.clone());
+    let on_pick =
+        move |row: &Choice| opening::open_picked(&picked_app, &picked_links, &queued, row);
+    let launches = links.launches.clone();
+    let picker = picker::show(app, &url, choices, launches, on_pick, on_finish);
+    failure.inspect(|(row, reason)| picker.show_failure(row, reason));
 }
 
 pub fn load_style() {
@@ -154,7 +174,7 @@ mod tests {
         assert_eq!(close_each_picker(&app), 0);
         // Two rows were given them, and each may take the keyboard.
         let losses = [1, 2, 3].map(|s| Instant::now() + Duration::from_secs(s));
-        let blamed = losses.map(|loss| links.launches().blame_one(loss));
+        let blamed = losses.map(|loss| links.launches.blame_one(loss));
         assert_eq!(blamed, [true, true, false]);
         fs::remove_file(rules).unwrap();
     }

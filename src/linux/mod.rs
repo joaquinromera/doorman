@@ -13,6 +13,7 @@ mod launches;
 mod link;
 mod links;
 mod lost_keyboard;
+mod opening;
 mod picker;
 mod row;
 mod rows;
