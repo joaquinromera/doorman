@@ -18,13 +18,14 @@ jobs:
       # First, so a tag without a changelog section fails before building.
       - run: scripts/release-notes.sh "${GITHUB_REF_NAME#v}" > notes.md
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
       # What ships is built from the versions CI tested, or not at all.
       - run: cargo fetch --locked
       # No signing certificate on the runner, so the app is signed ad hoc.
-      - run: scripts/bundle-macos.sh
-      - run: ditto -c -k --keepParent target/Doorman.app Doorman.zip
-      - run: gh release create "$GITHUB_REF_NAME" Doorman.zip --notes-file notes.md
+      - run: scripts/bundle-dmg.sh && scripts/check-dmg.sh
+      - run: gh release create "$GITHUB_REF_NAME" target/Doorman.dmg --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
 

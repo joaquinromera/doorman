@@ -48,6 +48,11 @@ jobs:
       # A first launch would wait on a prompt nobody on CI can answer.
       - if: runner.os == 'macOS'
         run: sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app"
+      # Fails when the disk image holds no signed app for both kinds of Mac.
+      - if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          scripts/bundle-dmg.sh && scripts/check-dmg.sh
       # Fails when a step before the panel does much more work than it did.
       - run: cargo test --release --test allocations -- --nocapture
       # Fails when finding the browsers would hold up the picker.

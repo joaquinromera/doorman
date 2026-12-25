@@ -12,6 +12,7 @@ scripts/start-under-load.sh      # fails when a start hangs; weston, gdbus
 scripts/bundle-deb.sh && scripts/headless.sh scripts/check-deb.sh  # the .deb
 # macOS only
 scripts/bundle-macos.sh && scripts/bench-launch.py
+scripts/bundle-dmg.sh && scripts/check-dmg.sh  # the .dmg
 ```
 
 On Linux the window tests need a display: `scripts/headless.sh cargo test`

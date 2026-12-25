@@ -40,9 +40,10 @@ Where to write them, and every key, are in [docs/rules.md](docs/rules.md).
 
 ## Install
 
-- [macOS](docs/install-macos.md): build, sign, and grant the permissions
-  each feature needs.
-- [Linux](docs/install-linux.md): a `.deb`, a prebuilt x86_64 build, or from source.
+- [macOS](docs/install-macos.md): a `.dmg` or from source, and the
+  permissions each feature needs.
+- [Linux](docs/install-linux.md): a `.deb`, a prebuilt x86_64 build, or from
+  source.
 
 ## Contributing
 
