@@ -2,6 +2,7 @@
 
 use gtk::glib;
 use std::{
+    fs,
     os::unix::process::CommandExt,
     path::Path,
     process::{Command, Stdio},
@@ -20,28 +21,36 @@ pub(super) fn detach(command: &mut Command) {
 /// start the app over a file it cannot lend, where a browser says what is
 /// wrong. An app removed since goes there too, for its start to fail.
 pub(super) fn flatpak_command(exported: &str, args: &[String], url: &str) -> Command {
-    if names_a_file(url) && Path::new(exported).exists() {
-        lending_command(exported, args, url)
-    } else {
-        super::run(exported, args, url)
+    match link_to_lend(url).filter(|_| Path::new(exported).exists()) {
+        Some(link) => lending_command(exported, args, &link),
+        None => super::run(exported, args, url),
     }
 }
 
-/// Whether `url` leads to a file that is there, read as Flatpak reads it.
-fn names_a_file(url: &str) -> bool {
-    glib::filename_from_uri(url).is_ok_and(|(path, _)| path.is_file())
+/// The link to give Flatpak for the file that `url` leads to, if one is
+/// there. The path in `url` is read as Flatpak reads it.
+fn link_to_lend(url: &str) -> Option<String> {
+    let (named, _) = glib::filename_from_uri(url).ok()?;
+    let file = fs::canonicalize(&named).ok().filter(|f| f.is_file())?;
+    if file.file_name() == named.file_name() {
+        // Flatpak knows a file's link by a scheme in small letters only.
+        return Some(format!("file{}", &url["file".len()..]));
+    }
+    // A symbolic link by another name. The file is lent under its own, but
+    // Flatpak tells the app to look for the name it was given.
+    let after_path = url.find(['?', '#']).map_or("", |start| &url[start..]);
+    let link = glib::filename_to_uri(&file, None).ok()?;
+    Some(format!("{link}{after_path}"))
 }
 
-/// Has Flatpak lend the app the file of `url`, which goes between the marks
+/// Has Flatpak lend the app the file of `link`, which goes between the marks
 /// that the app's own desktop entry puts there.
-fn lending_command(exported: &str, args: &[String], url: &str) -> Command {
+fn lending_command(exported: &str, args: &[String], link: &str) -> Command {
     // Flatpak names the command it exports after the app's ID.
     let id = Path::new(exported).file_name().unwrap_or_default();
-    // It knows a file's link by a scheme in small letters only.
-    let link = format!("file{}", &url["file".len()..]);
     let mut flatpak = Command::new("flatpak");
     flatpak.args(["run", "--file-forwarding"]).arg(id);
-    flatpak.args(args).args(["@@u", &link, "@@"]);
+    flatpak.args(args).args(["@@u", link, "@@"]);
     flatpak
 }
 
@@ -49,7 +58,7 @@ fn lending_command(exported: &str, args: &[String], url: &str) -> Command {
 mod tests {
     use super::*;
     use crate::{choice::Target, launch::command};
-    use std::{env, fs, path::PathBuf, process};
+    use std::{env, os::unix::fs::symlink, path::PathBuf, process};
 
     /// A folder of the test's own with what an installed Flatpak browser and
     /// a page leave there.
@@ -61,12 +70,14 @@ mod tests {
             fs::create_dir_all(&home).unwrap();
             fs::write(home.join("com.google.Chrome"), "").unwrap();
             fs::write(home.join("mi p\u{e1}gina.html"), "").unwrap();
-            Self(home)
+            // Without symbolic links, which the temporary folder may be behind.
+            Self(home.canonicalize().unwrap())
         }
 
         /// The link to `name` here, which is written as links write it.
         fn link(&self, name: &str) -> String {
-            format!("file://{}/{name}", self.0.display())
+            let home = glib::filename_to_uri(&self.0, None).unwrap();
+            format!("{home}/{name}")
         }
 
         /// The command that opens `url` in Chrome's private window.
@@ -109,6 +120,35 @@ mod tests {
         assert_eq!(home.command(&link), lending(&link));
         let shouted = link.replacen("file", "FILE", 1);
         assert_eq!(home.command(&shouted), lending(&link));
+    }
+
+    #[test]
+    fn keeps_what_a_link_says_after_the_path_of_its_file() {
+        let home = Home::new("part");
+        for after_path in ["#part", "?a=b", "?a=b#part"] {
+            let link = home.link(PAGE) + after_path;
+            assert_eq!(home.command(&link), lending(&link));
+        }
+    }
+
+    #[test]
+    fn names_the_file_that_a_symbolic_link_by_another_name_leads_to() {
+        let home = Home::new("symlink");
+        symlink("mi p\u{e1}gina.html", home.0.join("latest.html")).unwrap();
+        for after_path in ["", "#part", "?a=b#part"] {
+            let [latest, page] = ["latest.html", PAGE].map(|name| home.link(name) + after_path);
+            assert_eq!(home.command(&latest), lending(&page));
+        }
+    }
+
+    #[test]
+    fn keeps_the_place_of_a_symbolic_link_by_the_name_of_its_file() {
+        let home = Home::new("same-name");
+        let folder = home.0.join("pages");
+        fs::create_dir(&folder).unwrap();
+        symlink("../mi p\u{e1}gina.html", folder.join("mi p\u{e1}gina.html")).unwrap();
+        let link = home.link(&format!("pages/{PAGE}"));
+        assert_eq!(home.command(&link), lending(&link));
     }
 
     #[test]
