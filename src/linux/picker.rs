@@ -4,6 +4,7 @@
 //! after a browser was given a link does the picker take the keyboard back.
 
 mod events;
+mod open;
 
 use super::{
     height_limit::HeightLimit,
@@ -13,13 +14,11 @@ use super::{
     rows::Rows,
     scrolled_rows, views,
 };
-use doorman::{choice::Choice, launch, order};
+use doorman::{choice::Choice, order};
 use gtk::{gdk, glib, prelude::*};
 use std::{
     cell::{Cell, RefCell},
-    io,
     rc::Rc,
-    time::Instant,
 };
 
 pub struct Picker {
@@ -100,39 +99,6 @@ impl Picker {
             Command::Cancel => self.window.close(),
             Command::Open(position) => self.open(self.rows.choice_at(position)),
         }
-    }
-
-    /// Open the choice at `index`, if there is one, and go away, or stay to
-    /// pick another if its program cannot be started.
-    fn open(&self, index: Option<usize>) {
-        let Some(index) = index else {
-            return;
-        };
-        match self.launch(index) {
-            Ok(()) => self.window.close(),
-            Err(error) => self.show_failure(index, &error),
-        }
-    }
-
-    /// Hand the link to the choice at `index`, and remember that its browser
-    /// may take the keyboard.
-    fn launch(&self, index: usize) -> io::Result<()> {
-        let choice = &self.choices.borrow()[index];
-        launch::open(&choice.target, &self.url)?;
-        self.launches.add(&choice.id, Instant::now());
-        Ok(())
-    }
-
-    /// Say on the row of the choice at `index`, and on stderr, why it could
-    /// not be opened.
-    fn show_failure(&self, index: usize, error: &io::Error) {
-        let choice = &self.choices.borrow()[index];
-        eprintln!("doorman: could not open {}: {error}", choice.title());
-        self.rows.mark_failed(choice, error.to_string());
-        self.show_matching_rows();
-        self.rows.highlight_choice(index);
-        // A click had moved the focus to a row that is now gone.
-        self.search.grab_focus_without_selecting();
     }
 
     /// Put `choice` where the row at position `onto` is, still highlighted;
