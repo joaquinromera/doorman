@@ -119,9 +119,16 @@ is counted again each time, on the same machine, with today's tests and
 compiler, and a new Rust version changes both sides. What cargo builds of
 the release itself and its dependencies is the same each time, so CI
 keeps it between runs, for one compiler and in the same folder, and
-builds only today's tests against it. When today's tests do not build
-against the release, or a step fails its own check there, CI warns and
-that system compares nothing until the next release.
+builds only today's tests against it.
+
+`compare` also fails when a step has no count from the release: left to
+pass, it would compare nothing until the next one. Either today's tests no
+longer build against the release, or a step fails its own check there; the
+`count` job shows the error. Make the steps in `tests/steps/` work with
+both, as `Answer` in `rules.rs` does. A step the release cannot do has to
+build and pass there too, doing nothing, or no step gets a count. Mark it
+as new with a line in `tests/counts-accepted.csv` that has the release, the
+step and why, and no numbers: it is then not compared.
 
 The release stays put as changes are merged: small rises add up until they
 show. Neither count sees time spent reading files, waiting or starting a

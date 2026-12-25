@@ -1,7 +1,8 @@
 #!/usr/bin/env -S python3 -I
 """Compare counts with those of the last release, and fail when a step takes
 too much more than it did: over 5% more requests for memory or bytes, or over
-2% more instructions.
+2% more instructions. Also when the release has no count for a step, unless
+the step is new since then.
 
 Usage: scripts/compare-counts.py KIND RELEASE BEFORE.csv NOW.csv
 KIND is allocations or instructions, and both files are lines of
@@ -30,14 +31,33 @@ def main():
     if not built_alike(built_before, built_now):
         sys.exit(f"{release} was counted with another compiler: count both again")
     accepted = accepted_since(release, units, ACCEPTED)
+    new = new_since(release, ACCEPTED)
     print(f"| System | Step | {release} | Now | |\n|---|---|---|---|---|")
-    risen = []
+    verdicts = set()
     for key, count in now.items():
-        verdict = judge(before.get(key), count, accepted.get(key[1]), margin)
+        step = key[1]
+        verdict = judge(before.get(key), count, accepted.get(step), margin, step in new)
         print(row(key, before.get(key), count, units, verdict))
-        risen += [key] if verdict == TOO_MUCH else []
-    if risen:
-        sys.exit(f"Over {margin}% more than {release}; see Counts in TESTING.md")
+        verdicts.add(verdict)
+    if failures := why_it_fails(verdicts, release, margin):
+        sys.exit("\n".join([*failures, "See Counts in TESTING.md"]))
+
+
+def why_it_fails(verdicts, release, margin):
+    """A line for each kind of verdict that fails the comparison.
+
+    >>> why_it_fails({OK, NEW}, "v0.3.0", 5)
+    []
+    >>> why_it_fails({OK, TOO_MUCH}, "v0.3.0", 5)
+    ['Over 5% more than v0.3.0']
+    >>> why_it_fails({NOT_COMPARED}, "v0.3.0", 5)
+    ['No count from v0.3.0 to compare with: the count job says why']
+    """
+    reasons = {
+        TOO_MUCH: f"Over {margin}% more than {release}",
+        NOT_COMPARED: f"No count from {release} to compare with: the count job says why",
+    }
+    return [reason for verdict, reason in reasons.items() if verdict in verdicts]
 
 
 def counts(file):
@@ -78,10 +98,25 @@ def accepted_since(release, units, file):
     return total
 
 
+def new_since(release, file):
+    """The steps the release cannot do: those with a line for it that has no
+    numbers at all. It may still have a count for one, of doing nothing."""
+    units = [unit for kind, _ in KINDS.values() for unit in kind]
+    with open(file, newline="") as lines:
+        return {
+            line["step"]
+            for line in csv.DictReader(lines)
+            if line["since"] == release and not any(line[unit] for unit in units)
+        }
+
+
+OK = "ok"
+NEW = "new"
 TOO_MUCH = "**too much**"
+NOT_COMPARED = "**not compared**"
 
 
-def judge(before, now, accepted, margin):
+def judge(before, now, accepted, margin, is_new=False):
     """What to say of a step: whether any of its numbers rose over `margin`
     percent past `before` and what was accepted.
 
@@ -98,14 +133,20 @@ def judge(before, now, accepted, margin):
     >>> judge([1000], [1021], None, 2)
     '**too much**'
     >>> judge(None, [1000], None, 2)
-    'not in the release'
+    '**not compared**'
+    >>> judge(None, [1000], None, 2, is_new=True)
+    'new'
+    >>> judge([3], [1000], None, 2, is_new=True)
+    'new'
     """
+    if is_new:
+        return NEW
     if before is None:
-        return "not in the release"
+        return NOT_COMPARED
     # In whole numbers, where 5% over 100 is 105 and not a hair more.
     expected = [b + a for b, a in zip(before, accepted or [0] * len(before))]
     rose = any(n * 100 > e * (100 + margin) for n, e in zip(now, expected))
-    return TOO_MUCH if rose else "ok"
+    return TOO_MUCH if rose else OK
 
 
 def row(key, before, now, units, verdict):

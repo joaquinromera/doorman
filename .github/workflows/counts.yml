@@ -56,28 +56,29 @@ jobs:
         with:
           path: target/counts/${{ steps.release.outputs.name }}/target
           key: release-build-${{ runner.os }}-${{ runner.arch }}-${{ steps.release.outputs.name }}-${{ steps.toolchain.outputs.cachekey }}
-      # A release too old for the tests to build against, or to pass their
-      # own checks, leaves no counts to compare with, which must not stop the
-      # change that made it so.
+      # When the steps no longer build against the release, or fail their own
+      # check there, this job goes on, so today's counts are still kept, and
+      # compare fails.
       - name: Count the release's allocations
         run: |
           release=$(cat counts/release)
           scripts/count-allocations.sh "$release" > counts/before/allocations.csv ||
-            echo "::warning::could not count $release, so no allocations are compared"
+            echo "::error::could not count $release, so no allocations are compared"
       - name: Count the release's instructions
         if: runner.os == 'Linux'
         run: |
           release=$(cat counts/release)
           scripts/count-instructions.sh "$release" > counts/before/instructions.csv ||
-            echo "::warning::could not count $release, so no instructions are compared"
+            echo "::error::could not count $release, so no instructions are compared"
       - uses: actions/upload-artifact@v4
         with:
           name: counts-${{ runner.os }}
           path: counts
 
   # Fails when a step takes over 5% more memory, or 2% more instructions,
-  # than in the last release. Also when a system could not be counted, as
-  # when GitHub finds no runner for it: the others are still compared.
+  # than in the last release, or has no count from it and is not marked as
+  # new. Also when a system could not be counted, as when GitHub finds no
+  # runner for it: the others are still compared.
   compare:
     if: ${{ !cancelled() }}
     needs: count
