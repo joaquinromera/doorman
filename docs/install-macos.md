@@ -12,12 +12,17 @@ so the symptom of each is listed.
    developer. Close the warning without moving Doorman to the Trash. Then,
    within the hour, go to System Settings > Privacy & Security, click Open
    Anyway next to Doorman, and enter your password. It has no window or Dock
-   icon, so nothing seems to happen after that.
+   icon. Opened by itself like this, it only sees to the next step, and
+   quits.
 
-3. **Default browser.** Pick Doorman in System Settings > Desktop &
-   Dock > Default web browser. That list may leave it out, since it is not
-   signed by a registered developer; then set it from a terminal and accept
-   the dialog:
+3. **Default browser.** Accept when macOS asks whether Doorman should be the
+   default browser. It asks each time you open Doorman by itself, until it
+   is.
+
+   If no question appears, or accepting changes nothing, pick Doorman in
+   System Settings > Desktop & Dock > Default web browser. That list may
+   leave it out, since it is not signed by a registered developer; then set
+   it from a terminal and accept the dialog:
 
    ```sh
    osascript -l JavaScript -e 'ObjC.import("CoreServices");
@@ -26,6 +31,10 @@ so the symptom of each is listed.
      $.LSSetDefaultHandlerForURLScheme($("https"), id);
      $.LSSetDefaultRoleHandlerForContentType($("public.html"), 0xFFFFFFFF, id)'
    ```
+
+   Local HTML files may keep opening in the browser you had before. To
+   change that, select an .html file in Finder, choose File > Get Info, pick
+   Doorman under Open with, and click Change All.
 
    Symptom if skipped: links open straight in Safari. To go back, pick
    another browser in that System Settings list.

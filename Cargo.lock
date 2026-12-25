@@ -102,6 +102,7 @@ dependencies = [
 name = "doorman"
 version = "0.3.0"
 dependencies = [
+ "block2",
  "dispatch2",
  "gtk4",
  "libc",
