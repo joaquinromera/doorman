@@ -15,6 +15,8 @@ type ShortcutHandler = Box<dyn Fn(usize)>;
 
 pub const WIDTH: f64 = 600.0;
 const CORNER_RADIUS: f64 = 26.0;
+/// How far up a screen the panel's top edge is, as a part of its height.
+const TOP: f64 = 0.78;
 
 define_class!(
     #[unsafe(super(NSPanel))]
@@ -76,16 +78,25 @@ impl Panel {
         self.setSharingType(NSWindowSharingType::None);
     }
 
-    /// Size the panel to `content` and keep its top edge where Spotlight's
-    /// is, on the screen under the pointer.
-    pub fn fit_and_place(&self, content: &NSView) {
-        let height = content.fittingSize().height;
-        let screen = screen_under_pointer(self.mtm()).visibleFrame();
+    /// Make the panel `height` tall, centered in `screen` with its top edge
+    /// where Spotlight's is.
+    pub fn place(&self, height: f64, screen: NSRect) {
         let x = screen.origin.x + (screen.size.width - WIDTH) / 2.0;
-        let top = screen.origin.y + screen.size.height * 0.78;
-        let frame = NSRect::new(NSPoint::new(x, top - height), NSSize::new(WIDTH, height));
+        let bottom = screen.origin.y + room_below_top(screen) - height;
+        let frame = NSRect::new(NSPoint::new(x, bottom), NSSize::new(WIDTH, height));
         self.setFrame_display(frame, true);
     }
+}
+
+/// How tall a panel can be before it runs off the bottom of `screen`.
+pub fn room_below_top(screen: NSRect) -> f64 {
+    screen.size.height * TOP
+}
+
+/// The part of the screen under the pointer that the menu bar and the Dock
+/// leave free.
+pub fn visible_under_pointer(mtm: MainThreadMarker) -> NSRect {
+    screen_under_pointer(mtm).visibleFrame()
 }
 
 fn glass_around(content: &NSView, mtm: MainThreadMarker) -> Retained<NSGlassEffectView> {

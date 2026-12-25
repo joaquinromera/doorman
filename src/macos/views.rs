@@ -1,11 +1,14 @@
 //! The views of one picker, laid out like Spotlight: a search field, the
 //! link being opened, a divider, then the rows.
 
-use super::{panel::Panel, row};
-use objc2::{MainThreadMarker, rc::Retained};
+use super::{
+    panel::{self, Panel},
+    row,
+};
+use objc2::{MainThreadMarker, MainThreadOnly, rc::Retained};
 use objc2_app_kit::{
-    NSBox, NSBoxType, NSColor, NSFocusRingType, NSFont, NSImageView, NSLayoutAttribute,
-    NSLineBreakMode, NSStackView, NSTextField, NSUserInterfaceLayoutOrientation,
+    NSApplication, NSBox, NSBoxType, NSColor, NSFocusRingType, NSFont, NSImageView,
+    NSLayoutAttribute, NSLineBreakMode, NSStackView, NSTextField, NSUserInterfaceLayoutOrientation,
 };
 use objc2_foundation::{NSEdgeInsets, NSString};
 
@@ -15,7 +18,7 @@ pub struct PickerViews {
     /// Holds the rows; the picker swaps them as the search changes.
     pub rows: Retained<NSStackView>,
     /// Everything inside the glass, which the panel sizes itself to.
-    pub content: Retained<NSStackView>,
+    content: Retained<NSStackView>,
 }
 
 impl PickerViews {
@@ -40,6 +43,22 @@ impl PickerViews {
             rows,
             content,
         }
+    }
+
+    /// Size the panel to what is in it, on the screen under the pointer.
+    pub fn fit(&self) {
+        let screen = panel::visible_under_pointer(self.panel.mtm());
+        self.panel.place(self.content.fittingSize().height, screen);
+    }
+
+    /// Show the panel over every app, with the keyboard in the search field.
+    pub fn bring_to_front(&self) {
+        // Since macOS 14 activate() is only a request, which a background
+        // app gets refused, and then the panel gets no keyboard.
+        #[allow(deprecated)]
+        NSApplication::sharedApplication(self.panel.mtm()).activateIgnoringOtherApps(true);
+        self.panel.makeKeyAndOrderFront(None);
+        self.panel.makeFirstResponder(Some(&self.search));
     }
 }
 

@@ -16,9 +16,9 @@ use objc2::{
     sel,
 };
 use objc2_app_kit::{
-    NSApplication, NSBox, NSClickGestureRecognizer, NSControl, NSControlTextEditingDelegate,
-    NSGestureRecognizer, NSGestureRecognizerDelegate, NSPanGestureRecognizer, NSTextFieldDelegate,
-    NSTextView, NSWindowDelegate,
+    NSBox, NSClickGestureRecognizer, NSControl, NSControlTextEditingDelegate, NSGestureRecognizer,
+    NSGestureRecognizerDelegate, NSPanGestureRecognizer, NSTextFieldDelegate, NSTextView,
+    NSWindowDelegate,
 };
 use objc2_foundation::{NSNotification, NSObject, NSObjectProtocol};
 use std::cell::{Cell, RefCell};
@@ -119,7 +119,7 @@ impl Picker {
         this.listen_to_views();
         this.show_matching_rows();
         timing::mark("rows built");
-        this.bring_to_front();
+        this.ivars().views.bring_to_front();
         this
     }
 
@@ -151,16 +151,6 @@ impl Picker {
         }
     }
 
-    fn bring_to_front(&self) {
-        let views = &self.ivars().views;
-        // Since macOS 14 activate() is only a request, which a background
-        // app gets refused, and then the panel gets no keyboard.
-        #[allow(deprecated)]
-        NSApplication::sharedApplication(self.mtm()).activateIgnoringOtherApps(true);
-        views.panel.makeKeyAndOrderFront(None);
-        views.panel.makeFirstResponder(Some(&views.search));
-    }
-
     fn handle_key(&self, command: Sel) -> bool {
         let rows = &self.ivars().rows;
         match command {
@@ -184,8 +174,7 @@ impl Picker {
             .enumerate()
             .map(|(position, i)| (self.clickable_row(&choices[i], position), i));
         self.ivars().rows.replace(rows.collect());
-        let views = &self.ivars().views;
-        views.panel.fit_and_place(&views.content);
+        self.ivars().views.fit();
     }
 
     /// The row at `position`, answering clicks and showing the digit
