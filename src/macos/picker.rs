@@ -8,7 +8,7 @@ use super::{
     shortcut,
     views::PickerViews,
 };
-use doorman::{choice::Choice, launch, timing};
+use doorman::{choice::Choice, timing};
 use objc2::{
     DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send,
     rc::Retained,
@@ -26,12 +26,12 @@ use std::cell::{Cell, RefCell};
 mod reorder;
 
 pub struct State {
-    url: String,
     choices: RefCell<Vec<Choice>>,
     views: PickerViews,
     rows: Rows,
     drag: Drag,
     finished: Cell<bool>,
+    on_pick: Box<dyn Fn(&Choice)>,
     on_finish: Box<dyn Fn()>,
 }
 
@@ -93,26 +93,27 @@ define_class!(
 );
 
 impl Picker {
-    /// Show the picker for `url`; `on_finish` runs once it is gone, picked
-    /// or not.
+    /// Show the picker for `url`; `on_pick` opens it with what is picked, if
+    /// anything is, and `on_finish` runs once the picker is gone.
     pub fn show(
         url: &str,
         choices: Vec<Choice>,
+        on_pick: Box<dyn Fn(&Choice)>,
         on_finish: Box<dyn Fn()>,
         mtm: MainThreadMarker,
     ) -> Retained<Self> {
         let views = PickerViews::new(url, mtm);
         timing::mark("views built");
         let rows = Rows::new(views.rows.clone());
-        let (url, finished) = (url.into(), Cell::new(false));
+        let finished = Cell::new(false);
         let choices = RefCell::new(choices);
         let state = State {
-            url,
             choices,
             views,
             rows,
             drag: Drag::default(),
             finished,
+            on_pick,
             on_finish,
         };
         let this: Retained<Self> =
@@ -191,25 +192,18 @@ impl Picker {
         row
     }
 
-    /// Open the chosen choice, if any, then go away; only the first call
+    /// Hand over the chosen choice, if any, then go away; only the first call
     /// counts, since hiding the panel also reports it lost focus.
     fn finish(&self, choice: Option<usize>) {
         if self.ivars().finished.replace(true) {
             return;
         }
         if let Some(i) = choice {
-            self.launch(i);
+            (self.ivars().on_pick)(&self.ivars().choices.borrow()[i]);
         }
         // A row still held stays where it was dragged to.
         self.ivars().drag.put_down(&self.ivars().rows, self);
         self.ivars().views.panel.orderOut(None);
         (self.ivars().on_finish)();
-    }
-
-    fn launch(&self, choice: usize) {
-        let choice = &self.ivars().choices.borrow()[choice];
-        if let Err(error) = launch::open(&choice.target, &self.ivars().url) {
-            eprintln!("doorman: could not open {}: {error}", choice.title());
-        }
     }
 }

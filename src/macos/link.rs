@@ -28,7 +28,7 @@ impl Link {
         }
     }
 
-    /// Have the picker ask from now on: the browser a rule gave it to failed.
+    /// Have the picker ask from now on: the browser it was given to failed.
     pub fn ask_for_picker(&mut self) {
         self.asks_for_picker = true;
     }

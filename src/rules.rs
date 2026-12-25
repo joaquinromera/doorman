@@ -13,11 +13,7 @@ use crate::{
 };
 use hours::Hours;
 use row::RowName;
-use std::{
-    fs,
-    io::{self, ErrorKind},
-    path::Path,
-};
+use std::{fs, io::ErrorKind, path::Path};
 
 /// The app a link came from, under every name the system has for it.
 #[derive(Clone, Debug, Default)]
@@ -101,18 +97,10 @@ fn launched(
     url: &str,
     on_exit: impl FnOnce(Result<(), String>) + Send + 'static,
 ) -> bool {
-    let title = choice.title().to_owned();
-    let say_which = move |error| could_not_open(&title, &error);
-    let on_exit = move |ended: io::Result<()>| on_exit(ended.map_err(say_which));
-    let started = launch::open_then(&choice.target, url, on_exit);
-    if let Err(error) = &started {
-        eprintln!("doorman: {}", could_not_open(choice.title(), error));
-    }
-    started.is_ok()
-}
-
-fn could_not_open(title: &str, error: &io::Error) -> String {
-    format!("could not open {title}: {error}")
+    let started = launch::open_row_then(choice, url, on_exit);
+    started
+        .inspect_err(|why| eprintln!("doorman: {why}"))
+        .is_ok()
 }
 
 impl Rule {

@@ -1,7 +1,7 @@
 //! The macOS app: takes the links Launch Services hands to the default
 //! browser, opens each by rule or shows a picker for it, in turn, and quits
-//! when none are left. It stays until the browser of each rule has the link:
-//! one that fails to open it gets the picker after all.
+//! when none are left. It stays until each browser has its link: one that a
+//! browser fails to open gets the picker, again if it was picked there.
 
 use super::{link::Link, main_thread, picker::Picker, quit, sender};
 use doorman::{
@@ -107,7 +107,7 @@ impl Delegate {
             let choices = found.take().unwrap_or_else(|| self.choices());
             timing::mark("choices found");
             if !self.opened_by_rule(&queued, &choices) {
-                return self.show_picker(&queued.link.url, choices);
+                return self.show_picker(queued, choices);
             }
             found = Some(choices);
         }
@@ -120,9 +120,7 @@ impl Delegate {
     /// Open the link of `queued` as the rules say, and stay to hear whether
     /// its browser got it. False when the picker has to ask.
     fn opened_by_rule(&self, queued: &Queued<Link>, choices: &[Choice]) -> bool {
-        let (delegate, sent) = (self.retain(), queued.clone());
-        let on_end = move |ended| delegate.opening_ended(sent, ended);
-        let on_end = main_thread::relay(on_end, self.mtm());
+        let on_end = self.hear_the_end(queued);
         let opened = queued.link.opened_by_rule(choices, on_end);
         if opened {
             self.ivars().queue.borrow_mut().started();
@@ -130,8 +128,28 @@ impl Delegate {
         opened
     }
 
-    /// The program a rule started for `sent` has ended. A link it failed to
-    /// hand over gets the picker after all, before those that came later.
+    /// Open the link of `queued` with the row picked for it, and stay to hear
+    /// whether its browser got it.
+    fn open_picked(&self, queued: &Queued<Link>, choice: &Choice) {
+        let on_end = self.hear_the_end(queued);
+        self.ivars().queue.borrow_mut().started();
+        if let Err(why) = launch::open_row_then(choice, &queued.link.url, on_end) {
+            self.opening_ended(queued.clone(), Err(why));
+        }
+    }
+
+    /// What to tell how the program started for the link of `queued` ended.
+    fn hear_the_end(
+        &self,
+        queued: &Queued<Link>,
+    ) -> impl FnOnce(Result<(), String>) + Send + 'static {
+        let (delegate, sent) = (self.retain(), queued.clone());
+        let on_end = move |ended| delegate.opening_ended(sent, ended);
+        main_thread::relay(on_end, self.mtm())
+    }
+
+    /// The program started for `sent` has ended. A link it failed to hand
+    /// over gets the picker, before those that came later.
     fn opening_ended(&self, mut sent: Queued<Link>, ended: Result<(), String>) {
         let queue = &self.ivars().queue;
         match ended {
@@ -150,7 +168,7 @@ impl Delegate {
         self.ivars().queue.borrow_mut().take_next()
     }
 
-    fn show_picker(&self, url: &str, choices: Vec<Choice>) {
+    fn show_picker(&self, queued: Queued<Link>, choices: Vec<Choice>) {
         self.ivars().queue.borrow_mut().picker_shown();
         let delegate = self.retain();
         // At the next turn: a picker also ends as Doorman loses the keyboard
@@ -161,7 +179,9 @@ impl Delegate {
             main_thread::relay(finished, delegate.mtm())(());
         };
         let on_finish = Box::new(on_finish);
-        let picker = Picker::show(url, choices, on_finish, self.mtm());
+        let (delegate, url) = (self.retain(), queued.link.url.clone());
+        let on_pick = Box::new(move |choice: &Choice| delegate.open_picked(&queued, choice));
+        let picker = Picker::show(&url, choices, on_pick, on_finish, self.mtm());
         timing::mark("panel shown");
         self.ivars().pickers.borrow_mut().push(picker);
     }

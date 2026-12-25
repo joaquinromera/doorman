@@ -9,8 +9,11 @@ use std::{
 
 #[cfg(target_os = "linux")]
 mod linux;
+mod row;
 #[cfg(target_os = "windows")]
 mod windows;
+
+pub use row::open_row_then;
 
 /// Only web links and local files get through, since the URL ends up as a
 /// program argument.
