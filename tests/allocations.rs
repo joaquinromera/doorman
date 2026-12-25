@@ -59,7 +59,8 @@ fn each_step_stays_within_its_budget() {
 fn asked_for_a_rule() -> Asked {
     let scratch = Scratch::new("allocations-rules");
     let file = steps::write_rules(&scratch);
-    asked_by(|| steps::look_for_a_rule(&file))
+    let row = steps::row_the_rules_name();
+    asked_by(|| steps::look_for_a_rule(&file, &row))
 }
 
 fn asked_for_the_profiles() -> Asked {

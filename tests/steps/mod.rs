@@ -6,4 +6,4 @@ mod profiles;
 mod rules;
 
 pub use profiles::{PROFILES, find_the_profiles, install_profiles};
-pub use rules::{RULES, look_for_a_rule, write_rules};
+pub use rules::{RULES, look_for_a_rule, row_the_rules_name, write_rules};

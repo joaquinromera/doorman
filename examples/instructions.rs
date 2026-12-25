@@ -34,7 +34,8 @@ fn main() {
         }
         Some(steps::RULES) => {
             let file = steps::write_rules(&scratch);
-            doorman_counted_step(&|| steps::look_for_a_rule(&file));
+            let row = steps::row_the_rules_name();
+            doorman_counted_step(&|| steps::look_for_a_rule(&file, &row));
         }
         Some(other) => panic!("no step is called {other}"),
     }

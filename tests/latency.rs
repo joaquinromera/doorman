@@ -35,7 +35,8 @@ fn discovery_finishes_within_its_budget() {
 fn looking_for_a_rule_finishes_within_its_budget() {
     let scratch = Scratch::new("latency-rules");
     let file = rules::write_rules(&scratch);
-    let median = median_of(15, || rules::look_for_a_rule(&file));
+    let row = rules::row_the_rules_name();
+    let median = median_of(15, || rules::look_for_a_rule(&file, &row));
     println!("rule lookup median: {median:?}");
     assert!(
         median < RULES_BUDGET,
