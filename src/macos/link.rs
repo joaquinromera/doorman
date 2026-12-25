@@ -8,6 +8,7 @@ use objc2_app_kit::{NSEvent, NSEventModifierFlags};
 
 /// A link, who sent it and whether the picker was asked for, noted when it
 /// arrived.
+#[derive(Clone)]
 pub struct Link {
     pub url: String,
     sender: Option<Sender>,
@@ -27,13 +28,9 @@ impl Link {
         }
     }
 
-    /// `url` once more, for the picker: the browser a rule gave it to failed.
-    pub fn for_the_picker(url: String) -> Self {
-        Self {
-            url,
-            sender: None,
-            asks_for_picker: true,
-        }
+    /// Have the picker ask from now on: the browser a rule gave it to failed.
+    pub fn ask_for_picker(&mut self) {
+        self.asks_for_picker = true;
     }
 
     /// Open it as the rules say; `on_exit` then hears, from another thread,
