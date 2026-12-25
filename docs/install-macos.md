@@ -3,25 +3,14 @@
 Each step below is one we hit setting it up; skipping one fails silently,
 so the symptom of each is listed.
 
-1. **Signing certificate**, once per Mac. Asks for your password.
+1. **Install.** Download `Doorman.dmg` from the latest release that has it,
+   open it, and drag Doorman to Applications. Or build it
+   [from source](#from-source).
 
-   ```sh
-   scripts/create-signing-cert.sh
-   ```
-
-   macOS ties permissions to the app's signature. Without this certificate
-   the build is signed ad hoc, the signature changes on every rebuild, and
-   every permission below has to be granted again.
-
-2. **Build and install.**
-
-   ```sh
-   scripts/bundle-macos.sh
-   cp -R target/Doorman.app ~/Applications/
-   open ~/Applications/Doorman.app
-   ```
-
-   It has no window or Dock icon, so nothing seems to happen.
+2. **Open it once.** macOS blocks it, since it is not signed by a registered
+   developer: go to System Settings > Privacy & Security, and click Open
+   Anyway next to Doorman. It has no window or Dock icon, so nothing seems
+   to happen after that.
 
 3. **Default browser.** Pick Doorman in System Settings > Desktop &
    Dock > Default web browser. That list may leave it out, since it is not
@@ -57,10 +46,32 @@ so the symptom of each is listed.
 
 7. **Full Disk Access**, optional, for Safari profile symbols: System
    Settings > Privacy & Security > Full Disk Access, add Doorman with
-   +. The + dialog opens /Applications; press ⌘⇧G and type ~/Applications.
-   Safari keeps the symbols in its tabs database, which macOS shields even
-   from the other-apps'-data permission and from sudo. Symptom if skipped:
-   Safari rows show Safari's icon, nothing else changes.
+   +. Safari keeps the symbols in its tabs database, which macOS shields
+   even from the other-apps'-data permission and from sudo. Symptom if
+   skipped: Safari rows show Safari's icon, nothing else changes.
 
 If a permission seems on but does nothing, the entry belongs to an older
-signature: remove Doorman from that list with -, and add it again.
+signature: remove Doorman from that list with -, and add it again. Each
+release has a signature of its own, so expect this after an update.
+
+## From source
+
+1. **Signing certificate**, once per Mac. Asks for your password.
+
+   ```sh
+   scripts/create-signing-cert.sh
+   ```
+
+   macOS ties permissions to the app's signature. Without this certificate
+   the build is signed ad hoc, the signature changes on every rebuild, and
+   every permission above has to be granted again.
+
+2. **Build and install.**
+
+   ```sh
+   scripts/bundle-macos.sh
+   cp -R target/Doorman.app /Applications/
+   open /Applications/Doorman.app
+   ```
+
+Keep one copy only: with another in ~/Applications, macOS may start either.
