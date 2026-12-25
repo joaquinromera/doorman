@@ -7,27 +7,27 @@ use std::path::Path;
 pub const BROWSERS: &[Browser] = &[
     Browser {
         name: "Chrome",
-        app: "google-chrome-stable",
+        apps: &["google-chrome-stable"],
         data_dir: "google-chrome",
     },
     Browser {
         name: "Brave",
-        app: "brave-browser",
+        apps: &["brave-browser"],
         data_dir: "BraveSoftware/Brave-Browser",
     },
     Browser {
         name: "Edge",
-        app: "microsoft-edge-stable",
+        apps: &["microsoft-edge-stable"],
         data_dir: "microsoft-edge",
     },
     Browser {
         name: "Vivaldi",
-        app: "vivaldi-stable",
+        apps: &["vivaldi-stable"],
         data_dir: "vivaldi",
     },
     Browser {
         name: "Chromium",
-        app: "chromium",
+        apps: &["chromium"],
         data_dir: "chromium",
     },
 ];
@@ -41,12 +41,12 @@ pub const SNAPS: &[Browser] = &[
     // +git/snap-from-source
     Browser {
         name: "Chromium",
-        app: "chromium",
+        apps: &["chromium"],
         data_dir: "snap/chromium/common/chromium",
     },
     Browser {
         name: "Brave",
-        app: "brave",
+        apps: &["brave"],
         data_dir: "snap/brave/current/.config/BraveSoftware/Brave-Browser",
     },
 ];
@@ -58,27 +58,27 @@ pub const SNAPS: &[Browser] = &[
 const FLATPAKS: &[Browser] = &[
     Browser {
         name: "Chrome",
-        app: "com.google.Chrome",
+        apps: &["com.google.Chrome"],
         data_dir: "com.google.Chrome/config/google-chrome",
     },
     Browser {
         name: "Brave",
-        app: "com.brave.Browser",
+        apps: &["com.brave.Browser"],
         data_dir: "com.brave.Browser/config/BraveSoftware/Brave-Browser",
     },
     Browser {
         name: "Edge",
-        app: "com.microsoft.Edge",
+        apps: &["com.microsoft.Edge"],
         data_dir: "com.microsoft.Edge/config/microsoft-edge",
     },
     Browser {
         name: "Vivaldi",
-        app: "com.vivaldi.Vivaldi",
+        apps: &["com.vivaldi.Vivaldi"],
         data_dir: "com.vivaldi.Vivaldi/config/vivaldi",
     },
     Browser {
         name: "Chromium",
-        app: "org.chromium.Chromium",
+        apps: &["org.chromium.Chromium"],
         data_dir: "org.chromium.Chromium/config/chromium",
     },
 ];

@@ -14,27 +14,27 @@ use std::{
 pub const BROWSERS: &[Browser] = &[
     Browser {
         name: "Chrome",
-        app: r"Google\Chrome\Application\chrome.exe",
+        apps: &[r"Google\Chrome\Application\chrome.exe"],
         data_dir: r"Google\Chrome\User Data",
     },
     Browser {
         name: "Brave",
-        app: r"BraveSoftware\Brave-Browser\Application\brave.exe",
+        apps: &[r"BraveSoftware\Brave-Browser\Application\brave.exe"],
         data_dir: r"BraveSoftware\Brave-Browser\User Data",
     },
     Browser {
         name: "Edge",
-        app: r"Microsoft\Edge\Application\msedge.exe",
+        apps: &[r"Microsoft\Edge\Application\msedge.exe"],
         data_dir: r"Microsoft\Edge\User Data",
     },
     Browser {
         name: "Vivaldi",
-        app: r"Vivaldi\Application\vivaldi.exe",
+        apps: &[r"Vivaldi\Application\vivaldi.exe"],
         data_dir: r"Vivaldi\User Data",
     },
     Browser {
         name: "Chromium",
-        app: r"Chromium\Application\chrome.exe",
+        apps: &[r"Chromium\Application\chrome.exe"],
         data_dir: r"Chromium\User Data",
     },
 ];
@@ -56,7 +56,7 @@ pub fn choices_in_first_of(
     app_data: &Path,
 ) -> Vec<Choice> {
     let installed = |browser: &Browser| {
-        let folder = folders.iter().find(|f| f.join(browser.app).exists())?;
+        let folder = folders.iter().find(|f| browser.find_in(f).is_some())?;
         Some(super::choices(slice::from_ref(browser), folder, app_data))
     };
     browsers.iter().filter_map(installed).flatten().collect()
