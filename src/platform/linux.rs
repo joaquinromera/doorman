@@ -32,9 +32,7 @@ fn flatpak_choices(home: &Path) -> Vec<Choice> {
     let system = PathBuf::from("/var/lib/flatpak/exports/bin");
     let exports = [("flatpak", system), ("user flatpak", user)];
     let apps = home.join(".var/app");
-    let found = |(way, bin): &(&str, PathBuf)| {
-        chromium::choices_installed_as(way, chromium::FLATPAKS, bin, &apps)
-    };
+    let found = |(way, bin): &(&str, PathBuf)| chromium::flatpak_choices(way, bin, &apps);
     exports.iter().flat_map(found).collect()
 }
 

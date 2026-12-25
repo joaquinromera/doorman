@@ -32,14 +32,14 @@ fn finds_a_flatpak_browser_and_its_profiles() {
     let data_dir = ".var/app/com.google.Chrome/config/google-chrome";
     let app = install_with_work_profile(&scratch, "exports/bin/com.google.Chrome", data_dir);
     let [bin, data] = ["exports/bin", ".var/app"].map(|dir| scratch.0.join(dir));
-    let choices = chromium::choices(chromium::FLATPAKS, &bin, &data);
+    let choices = chromium::flatpak_choices("flatpak", &bin, &data);
     let rows: Vec<_> = choices.iter().map(Choice::title).collect();
     assert_eq!(rows, ["Work", "Private", "Guest"]);
     assert!(choices.iter().all(|row| row.browser == "Chrome"));
     assert!(choices.iter().all(|row| Path::new(&row.app) == app));
     let work = "--profile-directory=Default";
-    let runs = |args: &[&str]| Target::Run {
-        program: app.to_string_lossy().into(),
+    let runs = |args: &[&str]| Target::Flatpak {
+        id: "com.google.Chrome".into(),
         args: args.iter().map(|&arg| arg.into()).collect(),
     };
     assert_eq!(choices[0].target, runs(&[work]));

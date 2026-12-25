@@ -13,6 +13,7 @@
 - Linux: a picker with no browser or no match to show says so.
 - Linux: with more rows than fit the screen, the search field was off it.
 - Linux: a browser just opened took the keyboard from the next link's picker.
+- Linux: a local file opened in a Flatpak browser showed an error page.
 - macOS: a link was lost when the browser of its rule failed to open it.
 
 ## 0.3.0 - 2026-12-18

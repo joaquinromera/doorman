@@ -21,7 +21,7 @@ pub use platform::BROWSERS;
 #[cfg(target_os = "windows")]
 pub use platform::choices_in_first_of;
 #[cfg(target_os = "linux")]
-pub use platform::{FLATPAKS, SNAPS, choices_installed_as};
+pub use platform::{SNAPS, choices_installed_as, flatpak_choices};
 
 /// A browser, and where one way of installing it puts things.
 pub struct Browser {

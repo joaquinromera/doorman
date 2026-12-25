@@ -23,3 +23,9 @@ and as Flatpaks, installed system-wide or for your user, and for Chromium and
 Brave as Snaps in `/snap/bin`. The Snap and Flatpak support is untested: it
 follows documented and reported paths, and none has been run. A Flatpak
 installed both system-wide and for your user is listed twice.
+
+A Flatpak browser sees only the folders it was granted. Doorman has Flatpak
+lend it any other local file you open, as Flatpak's own menu entry does. The
+browser then shows an address in a folder of Flatpak's in place of the
+file's own, and nothing beside the file comes with it, so a page that keeps
+its images or styles in other files shows without them.

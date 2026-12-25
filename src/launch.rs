@@ -67,6 +67,8 @@ fn command(target: &Target, url: &str) -> Command {
             run.args(args).arg(url);
             run
         }
+        #[cfg(target_os = "linux")]
+        Target::Flatpak { id, args } => linux::flatpak_command(id, args, url),
         #[cfg(target_os = "macos")]
         Target::SafariProfile {
             item,
