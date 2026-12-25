@@ -8,6 +8,7 @@ mod chromium_avatar;
 pub mod chromium_profile;
 pub mod initial;
 pub mod launch;
+pub mod launched;
 pub mod link_queue;
 pub mod local_time;
 pub mod order;

@@ -15,8 +15,8 @@ on run argv
     try
         openLink(wanted, itemName, windowPrefix, pageAddress)
     on error errorMessage number errorNumber
-        -- The last chance to show it: Doorman has quit by now or, under a
-        -- rule, only hears that this script ended well.
+        -- The last chance to show it: Doorman only hears that this script
+        -- ended well.
         recoverFromFailure(wanted, pageAddress, errorMessage, errorNumber)
     end try
 end run
@@ -225,8 +225,8 @@ fn command(kind: &str, item: &str, window_prefix: &str, url: &str) -> Command {
 
 /// `program`, started once no other holds `lock`, in the order asked. Two
 /// scripts at once each take the same new window for their own, and one of
-/// the links is lost. The lock holds across Doorman's processes, which quit
-/// before a script ends, and frees itself when the script dies.
+/// the links is lost. The lock holds whichever Doorman started them, and
+/// frees itself when the script dies.
 fn one_at_a_time(program: &str, lock: &Path) -> Command {
     let mut locked = Command::new("/usr/bin/lockf");
     locked.arg("-k").arg(lock).arg(program);

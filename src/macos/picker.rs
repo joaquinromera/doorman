@@ -40,9 +40,9 @@ pub struct Answers {
     pub on_pick: Box<dyn Fn(&Choice)>,
     /// The picker is gone, picked or not.
     pub on_finish: Box<dyn Fn()>,
-    /// Whether a browser may come forward by itself now. The keyboard is then
-    /// no sign that the user left the picker.
-    pub browser_may_come: Box<dyn Fn() -> bool>,
+    /// Whether the keyboard went to a browser that was just given another
+    /// link, and not where the user went.
+    pub browser_came: Box<dyn Fn() -> bool>,
 }
 
 define_class!(
@@ -80,11 +80,10 @@ define_class!(
     unsafe impl NSWindowDelegate for Picker {
         #[unsafe(method(windowDidResignKey:))]
         fn lost_focus(&self, _notification: &NSNotification) {
-            if (self.ivars().answers.browser_may_come)() {
-                self.take_keyboard_back();
-            } else {
-                self.finish(None);
-            }
+            // At the next turn, once the app that took it is the one in front.
+            let picker = self.retain();
+            let lost = move |()| picker.keyboard_lost();
+            main_thread::relay(lost, self.mtm())(());
         }
     }
 
@@ -203,17 +202,18 @@ impl Picker {
         row
     }
 
-    /// Bring the panel forward again, unless it is gone by then: at the next
-    /// turn, once the browser that took the keyboard has it.
-    fn take_keyboard_back(&self) {
-        let picker = self.retain();
-        let bring_back = move |()| {
-            let state = picker.ivars();
-            if !state.finished.get() {
-                state.views.bring_to_front();
-            }
-        };
-        main_thread::relay(bring_back, self.mtm())(());
+    /// Go away if the user went to another app, or take the keyboard back from
+    /// a browser that only came forward for its link.
+    fn keyboard_lost(&self) {
+        let state = self.ivars();
+        if state.finished.get() {
+            return;
+        }
+        if (state.answers.browser_came)() {
+            state.views.bring_to_front();
+        } else {
+            self.finish(None);
+        }
     }
 
     /// Hand over the chosen choice, if any, then go away; only the first call

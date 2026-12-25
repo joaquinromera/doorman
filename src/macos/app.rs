@@ -13,6 +13,7 @@ use super::{
 use doorman::{
     choice::Choice,
     launch,
+    launched::Launched,
     link_queue::{LinkQueue, Queued},
     rules::Sender,
     timing,
@@ -23,21 +24,15 @@ use objc2::{
 };
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate};
 use objc2_foundation::{NSArray, NSNotification, NSObject, NSObjectProtocol, NSURL};
-use std::{
-    cell::{Cell, RefCell},
-    thread::JoinHandle,
-    time::{Duration, Instant},
-};
+use std::{cell::RefCell, thread::JoinHandle};
 
-/// How long after its program ended a browser may still come forward.
-const TIME_TO_COME_FORWARD: Duration = Duration::from_secs(1);
+mod opening;
 
 #[derive(Default)]
 pub struct Links {
     choices: EarlyChoices,
     queue: RefCell<LinkQueue<Link>>,
-    /// When a program that hands a link to its browser last ended.
-    last_end: Cell<Option<Instant>>,
+    launched: RefCell<Launched>,
     /// Kept until the app quits, so none is freed while its panel calls it.
     pickers: RefCell<Vec<Retained<Picker>>>,
 }
@@ -121,62 +116,6 @@ impl Delegate {
         }
     }
 
-    /// Open the link of `queued` as the rules say, and stay to hear whether
-    /// its browser got it. False when the picker has to ask.
-    fn opened_by_rule(&self, queued: &Queued<Link>, choices: &[Choice]) -> bool {
-        let on_end = self.hear_the_end(queued);
-        let opened = queued.link.opened_by_rule(choices, on_end);
-        if opened {
-            self.ivars().queue.borrow_mut().started();
-        }
-        opened
-    }
-
-    /// Open the link of `queued` with the row picked for it, and stay to hear
-    /// whether its browser got it.
-    fn open_picked(&self, queued: &Queued<Link>, choice: &Choice) {
-        let on_end = self.hear_the_end(queued);
-        self.ivars().queue.borrow_mut().started();
-        if let Err(why) = launch::open_row_then(choice, &queued.link.url, on_end) {
-            self.opening_ended(queued.clone(), Err(why));
-        }
-    }
-
-    /// What to tell how the program started for the link of `queued` ended.
-    fn hear_the_end(
-        &self,
-        queued: &Queued<Link>,
-    ) -> impl FnOnce(Result<(), String>) + Send + 'static {
-        let (delegate, sent) = (self.retain(), queued.clone());
-        let on_end = move |ended| delegate.opening_ended(sent, ended);
-        main_thread::relay(on_end, self.mtm())
-    }
-
-    /// The program started for `sent` has ended. A link it failed to hand
-    /// over gets the picker, before those that came later.
-    fn opening_ended(&self, mut sent: Queued<Link>, ended: Result<(), String>) {
-        let queue = &self.ivars().queue;
-        self.ivars().last_end.set(Some(Instant::now()));
-        match ended {
-            Ok(()) => queue.borrow_mut().opened(),
-            Err(why) => {
-                eprintln!("doorman: {why}");
-                sent.link.ask_for_picker();
-                queue.borrow_mut().failed(sent);
-            }
-        }
-        // Nothing while a picker is up: it works through them when it is done.
-        self.work_through_waiting_links(quit::when_idle);
-    }
-
-    /// Whether a browser given a link may come forward by itself, now or in a
-    /// moment.
-    fn browser_may_come(&self) -> bool {
-        let links = self.ivars();
-        let just_ended = |end: Instant| end.elapsed() < TIME_TO_COME_FORWARD;
-        links.queue.borrow().is_opening() || links.last_end.get().is_some_and(just_ended)
-    }
-
     fn next_link(&self) -> Option<Queued<Link>> {
         self.ivars().queue.borrow_mut().take_next()
     }
@@ -202,7 +141,7 @@ impl Delegate {
         Answers {
             on_pick: Box::new(move |choice| picked.open_picked(&queued, choice)),
             on_finish: Box::new(finish_later),
-            browser_may_come: Box::new(move || asked.browser_may_come()),
+            browser_came: Box::new(move || asked.browser_came()),
         }
     }
 

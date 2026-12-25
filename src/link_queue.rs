@@ -61,11 +61,6 @@ impl<L> LinkQueue<L> {
         self.opening += 1;
     }
 
-    /// Whether a program that was started has not ended yet.
-    pub fn is_opening(&self) -> bool {
-        self.opening > 0
-    }
-
     /// A program that was started has handed its link over.
     pub fn opened(&mut self) {
         self.opening -= 1;
@@ -86,7 +81,7 @@ impl<L> LinkQueue<L> {
 
     /// Whether nothing is left to do, nor can come back.
     pub fn is_done(&self) -> bool {
-        self.waiting.is_empty() && !self.picking && !self.is_opening()
+        self.waiting.is_empty() && !self.picking && self.opening == 0
     }
 }
 
@@ -169,8 +164,8 @@ mod tests {
         start_next(&mut queue);
         start_next(&mut queue);
         queue.opened();
-        assert!(queue.is_opening() && !queue.is_done());
+        assert!(!queue.is_done());
         queue.opened();
-        assert!(!queue.is_opening() && queue.is_done());
+        assert!(queue.is_done());
     }
 }
