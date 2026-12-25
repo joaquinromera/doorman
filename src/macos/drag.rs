@@ -122,7 +122,8 @@ impl Drag {
             return;
         };
         rows.leave_gap(None);
-        rows.highlight_choice(held.choice);
+        // It may have been put where only a strip of a row shows.
+        rows.show_highlighted(held.choice);
         // Moves only shift the dragged row, so back in place means no change.
         if held.choice != held.from {
             picker.keep_order();

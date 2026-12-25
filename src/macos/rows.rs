@@ -45,9 +45,7 @@ impl Rows {
         } else {
             current.saturating_sub(1)
         });
-        if let Some((row, _)) = self.shown.borrow().get(self.highlighted.get()) {
-            row.scrollRectToVisible(row.bounds());
-        }
+        self.scroll_to_highlighted();
     }
 
     pub fn highlighted_choice(&self) -> Option<usize> {
@@ -98,11 +96,20 @@ impl Rows {
         }
     }
 
-    /// Highlight the row opening `choice`, if it is shown.
-    pub fn highlight_choice(&self, choice: usize) {
+    /// Highlight the row opening `choice` and bring it whole into view, if it
+    /// is one of the rows.
+    pub fn show_highlighted(&self, choice: usize) {
         let found = self.shown.borrow().iter().position(|row| row.1 == choice);
         if let Some(position) = found {
             self.highlight(position);
+            self.scroll_to_highlighted();
+        }
+    }
+
+    /// Scroll no further than it takes to show the highlighted row whole.
+    fn scroll_to_highlighted(&self) {
+        if let Some((row, _)) = self.shown.borrow().get(self.highlighted.get()) {
+            row.scrollRectToVisible(row.bounds());
         }
     }
 
