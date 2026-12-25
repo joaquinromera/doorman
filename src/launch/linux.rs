@@ -4,7 +4,7 @@ use gtk::glib;
 use std::{
     fs,
     os::unix::process::CommandExt,
-    path::Path,
+    path::{Component, Path, PathBuf},
     process::{Command, Stdio},
 };
 
@@ -31,6 +31,7 @@ pub(super) fn flatpak_command(exported: &str, args: &[String], url: &str) -> Com
 /// there. The path in `url` is read as Flatpak reads it.
 fn link_to_lend(url: &str) -> Option<String> {
     let (named, _) = glib::filename_from_uri(url).ok()?;
+    let named = tidied_as_text(&named);
     let file = fs::canonicalize(&named).ok().filter(|f| f.is_file())?;
     if file.file_name() == named.file_name() {
         // Flatpak knows a file's link by a scheme in small letters only.
@@ -41,6 +42,20 @@ fn link_to_lend(url: &str) -> Option<String> {
     let after_path = url.find(['?', '#']).map_or("", |start| &url[start..]);
     let link = glib::filename_to_uri(&file, None).ok()?;
     Some(format!("{link}{after_path}"))
+}
+
+/// `path` with each `..` taken as text, as Flatpak takes it, whatever
+/// symbolic link comes before it.
+fn tidied_as_text(path: &Path) -> PathBuf {
+    let mut tidied = PathBuf::new();
+    for part in path.components() {
+        if part == Component::ParentDir {
+            tidied.pop();
+        } else {
+            tidied.push(part);
+        }
+    }
+    tidied
 }
 
 /// Has Flatpak lend the app the file of `link`, which goes between the marks
@@ -58,7 +73,7 @@ fn lending_command(exported: &str, args: &[String], link: &str) -> Command {
 mod tests {
     use super::*;
     use crate::{choice::Target, launch::command};
-    use std::{env, os::unix::fs::symlink, path::PathBuf, process};
+    use std::{env, os::unix::fs::symlink, process};
 
     /// A folder of the test's own with what an installed Flatpak browser and
     /// a page leave there.
@@ -149,6 +164,19 @@ mod tests {
         symlink("../mi p\u{e1}gina.html", folder.join("mi p\u{e1}gina.html")).unwrap();
         let link = home.link(&format!("pages/{PAGE}"));
         assert_eq!(home.command(&link), lending(&link));
+    }
+
+    #[test]
+    fn looks_for_a_file_past_two_dots_where_flatpak_does() {
+        let home = Home::new("dots");
+        fs::create_dir_all(home.0.join("deep/folder")).unwrap();
+        fs::write(home.0.join("deep/below.html"), "").unwrap();
+        symlink("deep/folder", home.0.join("folder")).unwrap();
+        let page = home.link(&format!("folder/../{PAGE}"));
+        assert_eq!(home.command(&page), lending(&page));
+        // There through the symbolic link only, where Flatpak does not look.
+        let below = home.link("folder/../below.html");
+        assert_eq!(home.command(&below)[0], home.exported());
     }
 
     #[test]
