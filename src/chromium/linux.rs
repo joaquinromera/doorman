@@ -32,8 +32,8 @@ pub const BROWSERS: &[Browser] = &[
     },
 ];
 
-/// Snaps, found in /snap/bin, with data under the home folder. Unverified:
-/// neither has been run.
+/// Snaps, found in /snap/bin, with data under the home folder. Both were run
+/// on Ubuntu 26.04, on 2026-12-24.
 // shortcut: /snap/bin only; distros that mount snaps elsewhere need theirs.
 pub const SNAPS: &[Browser] = &[
     // The folder the snap's launcher moves the data to: launcher/
@@ -44,7 +44,6 @@ pub const SNAPS: &[Browser] = &[
         app: "chromium",
         data_dir: "snap/chromium/common/chromium",
     },
-    // From forum reports and backup guides only.
     Browser {
         name: "Brave",
         app: "brave",
@@ -54,8 +53,8 @@ pub const SNAPS: &[Browser] = &[
 
 /// Flatpaks, found in an installation's exports/bin under their Flathub ID,
 /// with data under ~/.var/app: Flatpak sets XDG_CONFIG_HOME to <id>/config
-/// there (docs.flatpak.org/en/latest/conventions.html). Unverified: none has
-/// been run.
+/// there (docs.flatpak.org/en/latest/conventions.html). All were run from
+/// Flathub on Ubuntu 26.04, on 2026-12-24.
 const FLATPAKS: &[Browser] = &[
     Browser {
         name: "Chrome",

@@ -1,6 +1,7 @@
 # Install on Linux
 
-Tried on Ubuntu 26.04 with i3 on X11. Other desktops and Wayland should
+Tried on Ubuntu 26.04 with i3 on X11, with browsers installed as packages,
+Snaps and Flatpaks. Other distributions, other desktops and Wayland should
 work but are untested.
 
 1. **Get it**, one of two ways:

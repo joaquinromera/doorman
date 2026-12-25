@@ -20,9 +20,12 @@ The browser's own icon sits smaller on the corner of a profile's picture.
 
 On Linux, Doorman looks for those browsers as distro packages in `/usr/bin`
 and as Flatpaks, installed system-wide or for your user, and for Chromium and
-Brave as Snaps in `/snap/bin`. The Snap and Flatpak support is untested: it
-follows documented and reported paths, and none has been run. A Flatpak
-installed both system-wide and for your user is listed twice.
+Brave as Snaps in `/snap/bin`. Both Snaps and all five Flatpaks from Flathub
+were tried on Ubuntu 26.04 with i3 on X11, on 2026-12-24: each was found with
+its profiles and their pictures, and every row opened a web link in the
+right place, with the browser closed and with it open. Other distributions
+are untried, and a Snap mounted elsewhere than `/snap/bin` is not found. A
+Flatpak installed both system-wide and for your user is listed twice.
 
 A Flatpak browser sees only the folders it was granted. Doorman has Flatpak
 lend it any other local file you open, as Flatpak's own menu entry does. The
