@@ -14,6 +14,9 @@ if [ $# -gt 0 ]; then
     # A target folder of its own: cargo mixes up two copies sharing one.
     export CARGO_TARGET_DIR="$tree/target"
 fi
+# Built as one piece. Split into several, as by default, the counts move a
+# percent or two with where the compiler splits, for the same work.
+export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
 compiler=$(rustc --version | cut -d' ' -f2)
 cargo build --locked --release --example instructions >&2
 program="${CARGO_TARGET_DIR:-target}/release/examples/instructions"

@@ -37,6 +37,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         id: toolchain
       - uses: Swatinem/rust-cache@v2
+        with:
+          # count-instructions.sh builds with a setting this key cannot see.
+          key: one-unit
       - name: Find the last release
         id: release
         run: |
@@ -55,7 +58,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: target/counts/${{ steps.release.outputs.name }}/target
-          key: release-build-${{ runner.os }}-${{ runner.arch }}-${{ steps.release.outputs.name }}-${{ steps.toolchain.outputs.cachekey }}
+          key: release-builds-one-unit-${{ runner.os }}-${{ runner.arch }}-${{ steps.release.outputs.name }}-${{ steps.toolchain.outputs.cachekey }}
       # When the steps no longer build against the release, or fail their own
       # check there, this job goes on, so today's counts are still kept, and
       # compare fails.
