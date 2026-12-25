@@ -9,6 +9,15 @@ as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
 fail() { echo "$1" >&2; exit 1; }
 if dpkg -s doorman >/dev/null 2>&1; then fail "a doorman package is installed already"; fi
 
+# A check that fails leaves nothing installed either.
+clean_up() {
+    ! dpkg -s doorman >/dev/null 2>&1 || as_root apt-get remove -y doorman || true
+}
+trap clean_up EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 as_root apt-get install -y "./target/doorman-linux-$(uname -m).deb"
 gio mime x-scheme-handler/https | grep -q "$entry" || fail "not offered for https links"
 # It quits at once when given nothing it can open.
