@@ -62,13 +62,9 @@ fn ended_well(exit: io::Result<ExitStatus>) -> io::Result<()> {
 
 fn command(target: &Target, url: &str) -> Command {
     match target {
-        Target::Run { program, args } => {
-            let mut run = Command::new(program);
-            run.args(args).arg(url);
-            run
-        }
+        Target::Run { program, args } => run(program, args, url),
         #[cfg(target_os = "linux")]
-        Target::Flatpak { id, args } => linux::flatpak_command(id, args, url),
+        Target::Flatpak { exported, args } => linux::flatpak_command(exported, args, url),
         #[cfg(target_os = "macos")]
         Target::SafariProfile {
             item,
@@ -77,6 +73,12 @@ fn command(target: &Target, url: &str) -> Command {
         #[cfg(target_os = "macos")]
         Target::SafariPrivate => crate::safari_open::in_private_command(url),
     }
+}
+
+fn run(program: &str, args: &[String], url: &str) -> Command {
+    let mut run = Command::new(program);
+    run.args(args).arg(url);
+    run
 }
 
 #[cfg(test)]

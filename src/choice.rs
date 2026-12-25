@@ -35,9 +35,10 @@ pub enum Picture {
 pub enum Target {
     /// Run `program` with `args` followed by the URL.
     Run { program: String, args: Vec<String> },
-    /// Have Flatpak run its app `id` with `args` followed by the URL.
+    /// Run `exported`, the command Flatpak exports for an app, the same way,
+    /// or have Flatpak lend the app the file that the URL names.
     #[cfg(target_os = "linux")]
-    Flatpak { id: String, args: Vec<String> },
+    Flatpak { exported: String, args: Vec<String> },
     /// A new tab in Safari's front window whose name starts with
     /// `window_prefix`, or else a click on the entry `item` of its File > New
     /// Window submenu.

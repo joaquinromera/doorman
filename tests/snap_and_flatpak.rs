@@ -39,7 +39,7 @@ fn finds_a_flatpak_browser_and_its_profiles() {
     assert!(choices.iter().all(|row| Path::new(&row.app) == app));
     let work = "--profile-directory=Default";
     let runs = |args: &[&str]| Target::Flatpak {
-        id: "com.google.Chrome".into(),
+        exported: app.to_string_lossy().into(),
         args: args.iter().map(|&arg| arg.into()).collect(),
     };
     assert_eq!(choices[0].target, runs(&[work]));

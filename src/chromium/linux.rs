@@ -89,13 +89,10 @@ pub fn target(app: &str, flags: &[&str]) -> Target {
     Target::Run { program, args }
 }
 
-/// How to start the Flatpak browser whose exported command is `app`, which
-/// Flatpak names after its ID. The command itself is not run: it leaves no
-/// way to ask Flatpak for the file of a local link.
+/// How to start the Flatpak browser whose exported command is `app`.
 fn flatpak_target(app: &str, flags: &[&str]) -> Target {
-    let id = Path::new(app).file_name().unwrap_or_default();
-    let (id, args) = (id.to_string_lossy().into(), owned(flags));
-    Target::Flatpak { id, args }
+    let (exported, args) = (app.into(), owned(flags));
+    Target::Flatpak { exported, args }
 }
 
 fn owned(flags: &[&str]) -> Vec<String> {
