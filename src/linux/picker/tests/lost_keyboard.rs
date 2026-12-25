@@ -2,6 +2,7 @@
 //! Under weston no window ever has it, so these tests only announce its loss.
 
 use super::*;
+use std::time::Instant;
 
 /// Whether one of the rows `picker` knows of is to blame for a keyboard lost
 /// `seconds` from now, when one blamed until now has settled.
