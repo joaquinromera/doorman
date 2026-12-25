@@ -33,7 +33,7 @@ fn link_to_lend(url: &str) -> Option<String> {
     let (named, _) = glib::filename_from_uri(url).ok()?;
     let named = tidied_as_text(&named);
     let file = fs::canonicalize(&named).ok().filter(|f| f.is_file())?;
-    if file.file_name() == named.file_name() {
+    if file.file_name() == named.file_name() || ends_otherwise(&named, &file) {
         // Flatpak knows a file's link by a scheme in small letters only.
         return Some(format!("file{}", &url["file".len()..]));
     }
@@ -42,6 +42,12 @@ fn link_to_lend(url: &str) -> Option<String> {
     let after_path = url.find(['?', '#']).map_or("", |start| &url[start..]);
     let link = glib::filename_to_uri(&file, None).ok()?;
     Some(format!("{link}{after_path}"))
+}
+
+/// Whether `named` has an ending and `file` has not the same one. A browser
+/// tells what a file is by it, so a page is better off under its own name.
+fn ends_otherwise(named: &Path, file: &Path) -> bool {
+    named.extension().is_some() && named.extension() != file.extension()
 }
 
 /// `path` with each `..` taken as text, as Flatpak takes it, whatever
@@ -164,6 +170,17 @@ mod tests {
         symlink("../mi p\u{e1}gina.html", folder.join("mi p\u{e1}gina.html")).unwrap();
         let link = home.link(&format!("pages/{PAGE}"));
         assert_eq!(home.command(&link), lending(&link));
+    }
+
+    #[test]
+    fn follows_a_symbolic_link_only_to_a_file_the_browser_takes_for_the_same_kind() {
+        let home = Home::new("endings");
+        fs::write(home.0.join("abc123"), "").unwrap();
+        symlink("abc123", home.0.join("page.html")).unwrap();
+        symlink("mi p\u{e1}gina.html", home.0.join("latest")).unwrap();
+        let [page, latest, file] = ["page.html", "latest", PAGE].map(|name| home.link(name));
+        assert_eq!(home.command(&page), lending(&page));
+        assert_eq!(home.command(&latest), lending(&file));
     }
 
     #[test]
