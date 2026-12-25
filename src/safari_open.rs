@@ -15,26 +15,27 @@ on run argv
     try
         openLink(wanted, itemName, windowPrefix, pageAddress)
     on error errorMessage number errorNumber
-        -- The last chance to show it: Doorman only hears that this script
-        -- ended well.
+        -- The last chance to show why: Doorman only hears whether this
+        -- script ended well.
         recoverFromFailure(wanted, pageAddress, errorMessage, errorNumber)
     end try
 end run
 
--- A private link must never reach a normal window, so it only gets told,
--- and by number: the message can carry the private address.
+-- A link that went nowhere ends the script with an error, and Doorman asks
+-- again. A private one must never reach a normal window, and is only told by
+-- number: the message can carry the private address.
 on recoverFromFailure(wanted, pageAddress, errorMessage, errorNumber)
     if wanted is "private" then
         display notification "Error " & errorNumber with title "Doorman: no private window for the link"
-        return
+        error "no private window for the link"
     end if
     try
         do shell script "/usr/bin/open -b com.apple.Safari " & quoted form of pageAddress
-        set heading to "Doorman: opened outside the profile"
     on error
-        set heading to "Doorman: could not open the link"
+        display notification errorMessage with title "Doorman: could not open the link"
+        error "Safari could not open the link"
     end try
-    display notification errorMessage with title heading
+    display notification errorMessage with title "Doorman: opened outside the profile"
 end recoverFromFailure
 
 on openLink(wanted, itemName, windowPrefix, pageAddress)
@@ -300,6 +301,39 @@ mod tests {
         let private = recovery.split("end if").next().unwrap();
         assert!(private.contains("display notification"));
         assert!(!private.contains("open ") && !private.contains("errorMessage with"));
+    }
+
+    /// Run the script's recovery of a link meant for a `wanted` window, with
+    /// `opener` in place of what opens it in Safari. Whether it ended well,
+    /// and all it printed, the headings of its notifications among it.
+    fn recovered(wanted: &str, opener: &str) -> (bool, String) {
+        let from = OPEN_LINK.find("on recoverFromFailure").unwrap();
+        let end = "end recoverFromFailure";
+        let to = OPEN_LINK.find(end).unwrap() + end.len();
+        let notification = "display notification ";
+        let handler = OPEN_LINK[from..to]
+            .replace("/usr/bin/open -b com.apple.Safari", opener)
+            .replace(&format!("{notification}errorMessage with title"), "log")
+            .replace(
+                &format!("{notification}\"Error \" & errorNumber with title"),
+                "log",
+            );
+        assert!(!handler.contains(notification) && handler.contains(opener));
+        let call = format!(r#"recoverFromFailure("{wanted}", "secret", "secret", 1)"#);
+        let mut script = Command::new("/usr/bin/osascript");
+        let ran = script.args(["-e", &handler, "-e", &call]).output().unwrap();
+        (ran.status.success(), String::from_utf8(ran.stderr).unwrap())
+    }
+
+    #[test]
+    fn ends_well_only_when_the_link_was_opened_after_all() {
+        let (well, said) = recovered("profile", "/usr/bin/true");
+        assert!(well && said.contains("opened outside the profile"));
+        let (well, said) = recovered("profile", "/usr/bin/false");
+        assert!(!well && said.contains("could not open the link"));
+        let (well, said) = recovered("private", "/usr/bin/true");
+        assert!(!well && said.contains("no private window"));
+        assert!(!said.contains("secret"));
     }
 
     #[test]
