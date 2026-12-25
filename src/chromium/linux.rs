@@ -27,7 +27,8 @@ pub const BROWSERS: &[Browser] = &[
     },
     Browser {
         name: "Chromium",
-        apps: &["chromium"],
+        // Fedora's package has only the second.
+        apps: &["chromium", "chromium-browser"],
         data_dir: "chromium",
     },
 ];

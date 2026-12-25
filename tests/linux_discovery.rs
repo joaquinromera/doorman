@@ -1,5 +1,5 @@
-//! Discovery of Chrome-family browsers installed as Snaps or Flatpaks, against
-//! fake folders laid out the way each of the two does.
+//! Discovery of Chrome-family browsers installed as packages, Snaps or
+//! Flatpaks, against fake folders laid out the way each of them does.
 #![cfg(target_os = "linux")]
 
 mod scratch;
@@ -72,6 +72,22 @@ fn tells_apart_the_rows_of_a_browser_installed_two_ways() {
     let rows = ["profile Default", "window Private", "window Guest"];
     assert_eq!(ids(&packaged), rows.map(|row| format!("Chromium {row}")));
     assert_eq!(ids(&snap), rows.map(|row| format!("snap Chromium {row}")));
+}
+
+#[test]
+fn finds_a_packaged_chromium_under_either_name_and_lists_it_once() {
+    let scratch = Scratch::new("chromium-names");
+    let [bin, config] = ["bin", "config"].map(|dir| scratch.0.join(dir));
+    let found = || {
+        let choices = chromium::choices(chromium::BROWSERS, &bin, &config);
+        let rows = ["profile Default", "window Private", "window Guest"];
+        assert_eq!(ids(&choices), rows.map(|row| format!("Chromium {row}")));
+        PathBuf::from(&choices[0].app)
+    };
+    let fedoras = install_with_work_profile(&scratch, "bin/chromium-browser", "config/chromium");
+    assert_eq!(found(), fedoras);
+    let usual = install_with_work_profile(&scratch, "bin/chromium", "config/chromium");
+    assert_eq!(found(), usual);
 }
 
 fn ids(choices: &[Choice]) -> Vec<&str> {

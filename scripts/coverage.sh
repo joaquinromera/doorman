@@ -9,7 +9,7 @@ set -- --lcov --output-path "$report" \
     --lib --bins --test chromium_discovery --test discovery_on_this_machine \
     --test discovery_in_an_empty_home \
     --test binary --test save_order --test xdg_folders \
-    --test snap_and_flatpak --test row_ids --test windows_folders
+    --test linux_discovery --test row_ids --test windows_folders
 case "$(uname)" in
 Darwin)
     # shortcut: the AppKit panel and Safari's menu need a logged-in Mac with
