@@ -1,5 +1,5 @@
 //! Finds the browsers and profiles on this computer and opens links with
-//! them. The picker window is in the binary, under src/macos.
+//! them. The picker window is in the binary, in a folder for each system.
 
 mod any_case;
 pub mod choice;
@@ -32,7 +32,7 @@ mod safari_menu;
 mod safari_open;
 #[cfg(target_os = "macos")]
 pub mod safari_profiles;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod timing;
 
 use choice::Choice;

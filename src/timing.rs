@@ -1,4 +1,4 @@
-//! Startup timestamps for scripts/bench-launch.py, printed to stderr only
+//! Startup timestamps, for scripts/bench-launch.py on macOS, printed to stderr only
 //! when DOORMAN_TIMING is set, so normal runs pay nothing for them.
 
 use std::{
