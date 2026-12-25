@@ -5,6 +5,7 @@ use super::{
     drag::{self, Drag},
     row,
     rows::Rows,
+    shortcut,
     views::PickerViews,
 };
 use doorman::{choice::Choice, launch, timing};
@@ -133,7 +134,7 @@ impl Picker {
             .panel
             .setDelegate(Some(ProtocolObject::from_ref(self)));
         let picker = self.retain();
-        let open_row = move |number: usize| picker.open_row(number - 1);
+        let open_row = move |position| picker.open_row(position);
         views.panel.on_shortcut(Box::new(open_row));
         // On the stack, which stays while rows are rebuilt under the pointer.
         let (dragged, delegate) = (
@@ -187,11 +188,10 @@ impl Picker {
         views.panel.fit_and_place(&views.content);
     }
 
-    /// The row at `position`, answering clicks and, among the first nine,
-    /// to ⌘ and its number.
+    /// The row at `position`, answering clicks and showing the digit
+    /// that opens it with ⌘, if one does.
     fn clickable_row(&self, choice: &Choice, position: usize) -> Retained<NSBox> {
-        let shortcut = (position < 9).then_some(position + 1);
-        let row = row::choice_row(choice, shortcut, self.mtm());
+        let row = row::choice_row(choice, shortcut::digit(position), self.mtm());
         let click = NSClickGestureRecognizer::alloc(self.mtm());
         let action = Some(sel!(rowClicked:));
         let click =

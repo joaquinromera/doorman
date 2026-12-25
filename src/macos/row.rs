@@ -17,12 +17,9 @@ const HANDLE_TAG: isize = 0x68616e64;
 /// The handle's size, roomier than its symbol to make it easy to grab.
 const HANDLE_SIZE: NSSize = NSSize::new(28.0, 40.0);
 
-/// A row for `choice`, not highlighted, showing its ⌘ shortcut if it has one.
-pub fn choice_row(
-    choice: &Choice,
-    shortcut: Option<usize>,
-    mtm: MainThreadMarker,
-) -> Retained<NSBox> {
+/// A row for `choice`, not highlighted, showing the digit that opens it with
+/// ⌘, if one does.
+pub fn choice_row(choice: &Choice, digit: Option<&str>, mtm: MainThreadMarker) -> Retained<NSBox> {
     let content = NSStackView::new(mtm);
     content.setSpacing(12.0);
     content.setEdgeInsets(NSEdgeInsets {
@@ -35,9 +32,9 @@ pub fn choice_row(
     fix_size(&icon, avatar::SIZE, avatar::SIZE);
     content.addView_inGravity(&icon, NSStackViewGravity::Leading);
     content.addView_inGravity(&titles(choice, mtm), NSStackViewGravity::Leading);
-    if let Some(number) = shortcut {
+    if let Some(digit) = digit {
         let hint = label(
-            &format!("⌘{number}"),
+            &format!("⌘{digit}"),
             13.0,
             &NSColor::tertiaryLabelColor(),
             mtm,

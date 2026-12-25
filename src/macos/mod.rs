@@ -12,6 +12,7 @@ mod quit;
 mod row;
 mod rows;
 mod sender;
+mod shortcut;
 mod views;
 
 pub use app::run;
