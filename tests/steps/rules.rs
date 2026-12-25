@@ -1,7 +1,10 @@
 //! Looking for a rule that opens a link, in a file of 100 that do not.
 
 use crate::scratch::Scratch;
-use doorman::rules::open_by_rule;
+use doorman::{
+    choice::{Choice, Target},
+    rules::open_by_rule,
+};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -17,8 +20,29 @@ pub fn write_rules(scratch: &Scratch) -> PathBuf {
     file
 }
 
-pub fn look_for_a_rule(file: &Path) {
-    assert!(open_by_rule(file, "https://example.com", None, &[]).opened_nothing());
+/// The row those rules name. One that held for the link would open it with
+/// this harmless program, which `look_for_a_rule` then sees.
+pub fn row_the_rules_name() -> Choice {
+    let program = if cfg!(windows) {
+        "whoami.exe"
+    } else {
+        "/usr/bin/true"
+    };
+    let (program, args) = (program.into(), vec![]);
+    Choice {
+        browser: "Chrome".into(),
+        profile: None,
+        app: String::new(),
+        picture: None,
+        target: Target::Run { program, args },
+        id: String::new(),
+    }
+}
+
+/// Looks through all the rules in `file`, given the `row` they name.
+pub fn look_for_a_rule(file: &Path, row: &Choice) {
+    let rows = std::slice::from_ref(row);
+    assert!(open_by_rule(file, "https://example.com", None, rows).opened_nothing());
 }
 
 /// What `open_by_rule` answers with. The steps are also built against the
