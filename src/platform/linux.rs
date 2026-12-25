@@ -25,15 +25,11 @@ pub fn all_choices() -> Vec<Choice> {
 }
 
 /// The Flatpak browsers installed for everyone, then those for this user.
-// shortcut: one installed both ways is listed twice.
 fn flatpak_choices(home: &Path) -> Vec<Choice> {
     let user_data = dir_from_env("XDG_DATA_HOME", home.join(".local/share"));
     let user = user_data.join("flatpak/exports/bin");
-    let system = PathBuf::from("/var/lib/flatpak/exports/bin");
-    let exports = [("flatpak", system), ("user flatpak", user)];
-    let apps = home.join(".var/app");
-    let found = |(way, bin): &(&str, PathBuf)| chromium::flatpak_choices(way, bin, &apps);
-    exports.iter().flat_map(found).collect()
+    let system = Path::new("/var/lib/flatpak/exports/bin");
+    chromium::flatpak_choices(system, &user, &home.join(".var/app"))
 }
 
 /// The folder `variable` names, or `fallback` when it names none.

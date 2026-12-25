@@ -133,9 +133,23 @@ pub fn choices_installed_as(
     marked(way, super::choices(browsers, applications, app_data))
 }
 
+/// The choices of the Flatpak browsers installed for everyone, with commands
+/// in `system`, and of those installed for this user, in `user`. One installed
+/// both ways is the user's: Flatpak starts that one whichever is asked for,
+/// and both share one folder of profiles.
+pub fn flatpak_choices(system: &Path, user: &Path, app_data: &Path) -> Vec<Choice> {
+    let mut choices = flatpaks_in(system, "flatpak", app_data);
+    choices.retain(|choice| {
+        let command = Path::new(&choice.app).file_name();
+        !command.is_some_and(|command| user.join(command).exists())
+    });
+    choices.extend(flatpaks_in(user, "user flatpak", app_data));
+    choices
+}
+
 /// The choices of the Flatpak browsers that have a command in `exports`,
 /// with ids that start with `way` as in `choices_installed_as`.
-pub fn flatpak_choices(way: &str, exports: &Path, app_data: &Path) -> Vec<Choice> {
+fn flatpaks_in(exports: &Path, way: &str, app_data: &Path) -> Vec<Choice> {
     let found = super::choices_started_by(flatpak_target, FLATPAKS, exports, app_data);
     marked(way, found)
 }

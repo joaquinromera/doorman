@@ -25,7 +25,8 @@ were tried on Ubuntu 26.04 with i3 on X11, on 2026-12-24: each was found with
 its profiles and their pictures, and every row opened a web link in the
 right place, with the browser closed and with it open. Other distributions
 are untried, and a Snap mounted elsewhere than `/snap/bin` is not found. A
-Flatpak installed both system-wide and for your user is listed twice.
+Flatpak installed both system-wide and for your user is listed once, as yours:
+Flatpak starts that one.
 
 A Flatpak browser sees only the folders it was granted. Doorman has Flatpak
 lend it a file you open from anywhere else, as Flatpak's own menu entry does.

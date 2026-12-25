@@ -32,7 +32,7 @@ fn finds_a_flatpak_browser_and_its_profiles() {
     let data_dir = ".var/app/com.google.Chrome/config/google-chrome";
     let app = install_with_work_profile(&scratch, "exports/bin/com.google.Chrome", data_dir);
     let [bin, data] = ["exports/bin", ".var/app"].map(|dir| scratch.0.join(dir));
-    let choices = chromium::flatpak_choices("flatpak", &bin, &data);
+    let choices = chromium::flatpak_choices(&bin, Path::new("/nonexistent"), &data);
     let rows: Vec<_> = choices.iter().map(Choice::title).collect();
     assert_eq!(rows, ["Work", "Private", "Guest"]);
     assert!(choices.iter().all(|row| row.browser == "Chrome"));
@@ -45,6 +45,24 @@ fn finds_a_flatpak_browser_and_its_profiles() {
     assert_eq!(choices[0].target, runs(&[work]));
     assert_eq!(choices[1].target, runs(&[work, "--incognito"]));
     assert_eq!(choices[2].target, runs(&["--guest"]));
+}
+
+#[test]
+fn lists_a_flatpak_installed_for_everyone_and_the_user_once() {
+    let scratch = Scratch::new("flatpak-twice");
+    let brave_data = ".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser";
+    let chrome_data = ".var/app/com.google.Chrome/config/google-chrome";
+    for bin in ["system", "user"] {
+        install_with_work_profile(&scratch, &format!("{bin}/com.brave.Browser"), brave_data);
+    }
+    install_with_work_profile(&scratch, "system/com.google.Chrome", chrome_data);
+    let [system, user, data] = ["system", "user", ".var/app"].map(|dir| scratch.0.join(dir));
+    let choices = chromium::flatpak_choices(&system, &user, &data);
+    let work = ids(&choices)
+        .into_iter()
+        .filter(|id| id.contains("profile"));
+    let expected = ["flatpak Chrome", "user flatpak Brave"];
+    assert!(work.eq(expected.map(|row| format!("{row} profile Default"))));
 }
 
 #[test]

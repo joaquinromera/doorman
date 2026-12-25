@@ -26,8 +26,6 @@ Left to do:
   was closed and is started for one link takes it from the next picker.
 - Try the Snap and Flatpak browsers on other distributions than Ubuntu, and
   find Snaps where they are mounted elsewhere than `/snap/bin`.
-- List a Flatpak installed both system-wide and for your user once, not
-  twice.
 
 ## Reordering many rows
 
