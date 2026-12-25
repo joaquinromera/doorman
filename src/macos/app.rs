@@ -153,7 +153,14 @@ impl Delegate {
     fn show_picker(&self, url: &str, choices: Vec<Choice>) {
         self.ivars().queue.borrow_mut().picker_shown();
         let delegate = self.retain();
-        let on_finish = Box::new(move || delegate.picker_finished());
+        // At the next turn: a picker also ends as Doorman loses the keyboard
+        // to another app, and one shown in that same moment never gets it.
+        let on_finish = move || {
+            let next = delegate.retain();
+            let finished = move |()| next.picker_finished();
+            main_thread::relay(finished, delegate.mtm())(());
+        };
+        let on_finish = Box::new(on_finish);
         let picker = Picker::show(url, choices, on_finish, self.mtm());
         timing::mark("panel shown");
         self.ivars().pickers.borrow_mut().push(picker);
