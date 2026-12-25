@@ -5,7 +5,10 @@ use super::row;
 use objc2::rc::Retained;
 use objc2_app_kit::{NSBox, NSStackView, NSView};
 use objc2_foundation::NSRect;
-use std::cell::{Cell, RefCell};
+use std::{
+    cell::{Cell, RefCell},
+    ops::Range,
+};
 
 pub struct Rows {
     stack: Retained<NSStackView>,
@@ -34,6 +37,25 @@ impl Rows {
             .for_each(|(row, _)| self.stack.addArrangedSubview(row));
         *self.shown.borrow_mut() = rows;
         self.highlight(0);
+    }
+
+    /// The positions of the rows that open the choices from `first` to `last`.
+    /// The rows are in the order of their choices.
+    pub fn positions_of(&self, first: usize, last: usize) -> Range<usize> {
+        let shown = self.shown.borrow();
+        let start = shown.partition_point(|(_, choice)| *choice < first);
+        start..shown.partition_point(|(_, choice)| *choice <= last)
+    }
+
+    /// Put `row` on screen in place of the one at `position`, which opened the
+    /// same choice by its index.
+    pub fn replace_at(&self, position: usize, row: Retained<NSBox>) {
+        let old = &mut self.shown.borrow_mut()[position].0;
+        old.removeFromSuperview();
+        self.stack
+            .insertArrangedSubview_atIndex(&row, position as isize);
+        row::set_highlighted(&row, position == self.highlighted.get());
+        *old = row;
     }
 
     /// Move the highlight one row down or up, staying within the rows, and

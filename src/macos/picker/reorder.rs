@@ -15,7 +15,13 @@ impl Reorder for Picker {
 
     fn move_row(&self, from: usize, to: usize) {
         order::move_choice(&mut self.ivars().choices.borrow_mut(), from, to);
-        self.show_matching_rows();
+        // Only the choices between the two have moved. With many rows, making
+        // all of them again at each step of a drag is slow enough to feel.
+        let (rows, choices) = (&self.ivars().rows, self.ivars().choices.borrow());
+        for position in rows.positions_of(from.min(to), from.max(to)) {
+            let choice = rows.choice_at(position).expect("a row there");
+            rows.replace_at(position, self.clickable_row(&choices[choice], position));
+        }
         // The next step of the drag needs to know where the rows are now.
         self.ivars().views.rows.layoutSubtreeIfNeeded();
     }
