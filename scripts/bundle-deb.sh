@@ -2,6 +2,8 @@
 # Build target/doorman-linux-<machine>.deb, for Debian, Ubuntu and what
 # derives from them. Runs on one of those, with dpkg-dev installed.
 set -eu
+# dpkg-deb refuses the folders a stricter umask makes.
+umask 022
 cd "$(dirname "$0")/.."
 cargo build --release
 id=io.github.joaquinromera.Doorman
