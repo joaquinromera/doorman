@@ -32,8 +32,8 @@ pub const BROWSERS: &[Browser] = &[
     },
 ];
 
-/// Snaps, found in /snap/bin, with data under the home folder. Unverified:
-/// neither has been run.
+/// Snaps, found in /snap/bin, with data under the home folder. Both were run
+/// on Ubuntu 26.04, on 2026-12-24.
 // shortcut: /snap/bin only; distros that mount snaps elsewhere need theirs.
 pub const SNAPS: &[Browser] = &[
     // The folder the snap's launcher moves the data to: launcher/
@@ -44,7 +44,6 @@ pub const SNAPS: &[Browser] = &[
         app: "chromium",
         data_dir: "snap/chromium/common/chromium",
     },
-    // From forum reports and backup guides only.
     Browser {
         name: "Brave",
         app: "brave",
@@ -54,9 +53,9 @@ pub const SNAPS: &[Browser] = &[
 
 /// Flatpaks, found in an installation's exports/bin under their Flathub ID,
 /// with data under ~/.var/app: Flatpak sets XDG_CONFIG_HOME to <id>/config
-/// there (docs.flatpak.org/en/latest/conventions.html). Unverified: none has
-/// been run.
-pub const FLATPAKS: &[Browser] = &[
+/// there (docs.flatpak.org/en/latest/conventions.html). All were run from
+/// Flathub on Ubuntu 26.04, on 2026-12-24.
+const FLATPAKS: &[Browser] = &[
     Browser {
         name: "Chrome",
         app: "com.google.Chrome",
@@ -86,10 +85,18 @@ pub const FLATPAKS: &[Browser] = &[
 
 /// How to start the browser at `app` with `flags` saying which window.
 pub fn target(app: &str, flags: &[&str]) -> Target {
-    Target::Run {
-        program: app.into(),
-        args: flags.iter().map(|&f| f.into()).collect(),
-    }
+    let (program, args) = (app.into(), owned(flags));
+    Target::Run { program, args }
+}
+
+/// How to start the Flatpak browser whose exported command is `app`.
+fn flatpak_target(app: &str, flags: &[&str]) -> Target {
+    let (exported, args) = (app.into(), owned(flags));
+    Target::Flatpak { exported, args }
+}
+
+fn owned(flags: &[&str]) -> Vec<String> {
+    flags.iter().map(|&flag| flag.into()).collect()
 }
 
 /// The choices of `browsers` installed some other `way` than as a package,
@@ -102,11 +109,22 @@ pub fn choices_installed_as(
     applications: &Path,
     app_data: &Path,
 ) -> Vec<Choice> {
-    let mut found = super::choices(browsers, applications, app_data);
-    for choice in &mut found {
+    marked(way, super::choices(browsers, applications, app_data))
+}
+
+/// The choices of the Flatpak browsers that have a command in `exports`,
+/// with ids that start with `way` as in `choices_installed_as`.
+pub fn flatpak_choices(way: &str, exports: &Path, app_data: &Path) -> Vec<Choice> {
+    let found = super::choices_started_by(flatpak_target, FLATPAKS, exports, app_data);
+    marked(way, found)
+}
+
+/// `choices` with ids that start with the `way` their browser was installed.
+fn marked(way: &str, mut choices: Vec<Choice>) -> Vec<Choice> {
+    for choice in &mut choices {
         choice.id = format!("{way} {}", choice.id);
     }
-    found
+    choices
 }
 
 #[cfg(test)]

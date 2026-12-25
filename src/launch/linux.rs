@@ -1,9 +1,12 @@
 //! How Linux starts a browser apart from Doorman.
 
+pub(super) use flatpak::flatpak_command;
 use std::{
     os::unix::process::CommandExt,
     process::{Command, Stdio},
 };
+
+mod flatpak;
 
 /// A browser that was not running starts as our child: keep it from writing
 /// to the terminal Doorman was run from, and from getting its signals.

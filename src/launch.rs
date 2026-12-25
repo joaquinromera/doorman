@@ -32,8 +32,9 @@ pub fn open(target: &Target, url: &str) -> io::Result<()> {
 /// Open `url` with `target` without waiting either, and have `on_exit` hear,
 /// on a thread of its own, how the program started for it ended. On macOS
 /// that program only hands the link to the browser, so an error is a link
-/// that went nowhere. On Linux and Windows it is the browser itself, which
-/// ends when it is quit.
+/// that went nowhere. On Windows it is the browser itself, which ends when it
+/// is quit. On Linux it is that or what starts it, a script or `flatpak`,
+/// which ends with the browser it started.
 pub fn open_then(
     target: &Target,
     url: &str,
@@ -62,11 +63,9 @@ fn ended_well(exit: io::Result<ExitStatus>) -> io::Result<()> {
 
 fn command(target: &Target, url: &str) -> Command {
     match target {
-        Target::Run { program, args } => {
-            let mut run = Command::new(program);
-            run.args(args).arg(url);
-            run
-        }
+        Target::Run { program, args } => run(program, args, url),
+        #[cfg(target_os = "linux")]
+        Target::Flatpak { exported, args } => linux::flatpak_command(exported, args, url),
         #[cfg(target_os = "macos")]
         Target::SafariProfile {
             item,
@@ -75,6 +74,12 @@ fn command(target: &Target, url: &str) -> Command {
         #[cfg(target_os = "macos")]
         Target::SafariPrivate => crate::safari_open::in_private_command(url),
     }
+}
+
+fn run(program: &str, args: &[String], url: &str) -> Command {
+    let mut run = Command::new(program);
+    run.args(args).arg(url);
+    run
 }
 
 #[cfg(test)]

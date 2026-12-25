@@ -20,6 +20,21 @@ The browser's own icon sits smaller on the corner of a profile's picture.
 
 On Linux, Doorman looks for those browsers as distro packages in `/usr/bin`
 and as Flatpaks, installed system-wide or for your user, and for Chromium and
-Brave as Snaps in `/snap/bin`. The Snap and Flatpak support is untested: it
-follows documented and reported paths, and none has been run. A Flatpak
-installed both system-wide and for your user is listed twice.
+Brave as Snaps in `/snap/bin`. Both Snaps and all five Flatpaks from Flathub
+were tried on Ubuntu 26.04 with i3 on X11, on 2026-12-24: each was found with
+its profiles and their pictures, and every row opened a web link in the
+right place, with the browser closed and with it open. Other distributions
+are untried, and a Snap mounted elsewhere than `/snap/bin` is not found. A
+Flatpak installed both system-wide and for your user is listed twice.
+
+A Flatpak browser sees only the folders it was granted. Doorman has Flatpak
+lend it a file you open from anywhere else, as Flatpak's own menu entry does.
+The browser then shows an address in a folder of Flatpak's in place of the
+file's own, and nothing beside the file comes with it, so a page that keeps
+its images or styles in other files shows without them. The page opens at its
+top: a `#part` or `?query` after the file's name is lost. A symbolic link
+with an ending that is not exactly its file's, such as `report.html` for
+`report.htm`, still gives an error page there; anything after a dot in its
+name counts as an ending. A folder is not lent, and neither is anything on a
+desktop without Flatpak's document portal: there the browser shows an error
+page, unless it was granted the place.

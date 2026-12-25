@@ -9,7 +9,10 @@ use doorman::{
     chromium,
 };
 use scratch::Scratch;
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 /// A fake browser at `app` whose one profile, in `data_dir`, is named "Work".
 fn install_with_work_profile(scratch: &Scratch, app: &str, data_dir: &str) -> PathBuf {
@@ -29,12 +32,19 @@ fn finds_a_flatpak_browser_and_its_profiles() {
     let data_dir = ".var/app/com.google.Chrome/config/google-chrome";
     let app = install_with_work_profile(&scratch, "exports/bin/com.google.Chrome", data_dir);
     let [bin, data] = ["exports/bin", ".var/app"].map(|dir| scratch.0.join(dir));
-    let choices = chromium::choices(chromium::FLATPAKS, &bin, &data);
-    let first = (choices[0].browser.as_str(), choices[0].title());
-    assert_eq!(first, ("Chrome", "Work"));
-    let program = app.to_string_lossy().into_owned();
-    let args = vec!["--profile-directory=Default".to_string()];
-    assert_eq!(choices[0].target, Target::Run { program, args });
+    let choices = chromium::flatpak_choices("flatpak", &bin, &data);
+    let rows: Vec<_> = choices.iter().map(Choice::title).collect();
+    assert_eq!(rows, ["Work", "Private", "Guest"]);
+    assert!(choices.iter().all(|row| row.browser == "Chrome"));
+    assert!(choices.iter().all(|row| Path::new(&row.app) == app));
+    let work = "--profile-directory=Default";
+    let runs = |args: &[&str]| Target::Flatpak {
+        exported: app.to_string_lossy().into(),
+        args: args.iter().map(|&arg| arg.into()).collect(),
+    };
+    assert_eq!(choices[0].target, runs(&[work]));
+    assert_eq!(choices[1].target, runs(&[work, "--incognito"]));
+    assert_eq!(choices[2].target, runs(&["--guest"]));
 }
 
 #[test]
