@@ -32,8 +32,9 @@ pub fn open(target: &Target, url: &str) -> io::Result<()> {
 /// Open `url` with `target` without waiting either, and have `on_exit` hear,
 /// on a thread of its own, how the program started for it ended. On macOS
 /// that program only hands the link to the browser, so an error is a link
-/// that went nowhere. On Linux and Windows it is the browser itself, which
-/// ends when it is quit.
+/// that went nowhere. On Windows it is the browser itself, which ends when it
+/// is quit. On Linux it is that or what starts it, a script or `flatpak`,
+/// which ends with the browser it started.
 pub fn open_then(
     target: &Target,
     url: &str,
