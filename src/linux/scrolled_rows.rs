@@ -11,6 +11,10 @@ pub fn scrolled(list: &gtk::ListBox) -> gtk::ScrolledWindow {
         .hscrollbar_policy(gtk::PolicyType::Never)
         .propagate_natural_height(true)
         .propagate_natural_width(true)
+        // The scrollbar shows whenever there are more rows than are in view.
+        // An overlay one only comes up under the pointer, and at rest ten
+        // rows of many looked like all there are.
+        .overlay_scrolling(false)
         // Tab goes from the search field to the rows, with no stop between.
         .focusable(false)
         .build()

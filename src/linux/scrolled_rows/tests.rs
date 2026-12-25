@@ -100,3 +100,16 @@ fn stays_when_another_row_is_highlighted_before_the_layout() {
     assert_eq!(scroll_position(&list), 0.0);
     window.destroy();
 }
+
+#[gtk::test]
+fn a_scrollbar_stands_beside_the_rows_only_when_more_wait() {
+    let (window, list) = shown();
+    let rows = list.ancestor(gtk::ScrolledWindow::static_type());
+    let rows = rows.and_downcast::<gtk::ScrolledWindow>().unwrap();
+    let bar = rows.vscrollbar();
+    // Beside them, not over them: an overlay one fades out at rest.
+    assert!(bar.is_child_visible() && list.width() + bar.width() <= rows.width());
+    rows.set_max_content_height(10 * ROW);
+    wait_until("all rows fit", || !bar.is_child_visible());
+    window.destroy();
+}
