@@ -26,6 +26,7 @@
 - macOS: a row dragged fast past the last one landed short of it.
 - macOS: a link was lost when the browser picked for it failed to open it.
 - macOS: a link was lost when Safari opened no private window for it.
+- macOS: a link could open twice in Safari when it was slow to load.
 - macOS: a browser just opened closed the picker of the next link.
 - macOS: a picker shown after another was left for another app got stuck.
 - macOS: with many rows the panel ran off the bottom of the screen.

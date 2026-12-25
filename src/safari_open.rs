@@ -95,8 +95,8 @@ on openInProfileWindow(windowPrefix, pageAddress)
             if my startsWithPrefix(item i of windowNames, windowPrefix) then
                 -- Again by id: the window could have closed or been renamed.
                 if my startsWithPrefix(name of window id windowId, windowPrefix) then
-                    tell window id windowId to set current tab to (make new tab at end of tabs with properties {URL:pageAddress})
-                    my showWindow(windowId)
+                    tell window id windowId to set linkTab to make new tab at end of tabs with properties {URL:pageAddress}
+                    my showTab(linkTab, windowId)
                     return true
                 end if
             end if
@@ -112,7 +112,10 @@ on startsWithPrefix(windowName, windowPrefix)
 end startsWithPrefix
 
 -- The link is in by now, so a failure here must not open it a second time.
-on showWindow(windowId)
+on showTab(linkTab, windowId)
+    try
+        tell application "Safari" to set current tab of window id windowId to linkTab
+    end try
     try
         tell application "Safari"
             set miniaturized of window id windowId to false
@@ -120,7 +123,7 @@ on showWindow(windowId)
         end tell
         comeForward()
     end try
-end showWindow
+end showTab
 
 -- Not "activate": while a terminal holds secure keyboard entry macOS refuses
 -- it, and the script would wait two seconds for nothing.
@@ -144,6 +147,9 @@ end closeStartupWindow
 -- Safari ignores an address given to a window that is still opening, so give
 -- it until the tab takes it. By id: a position can move to another window.
 -- The tab is held from the start: another link may add one to the window.
+-- shortcut: a Safari that answers nothing for two minutes ends this with an
+-- error and may still open the link later, a second time; shorten the wait
+-- with "with timeout" if that bites.
 on showInWindow(windowId, pageAddress)
     tell application "Safari"
         set linkTab to current tab of window id windowId
