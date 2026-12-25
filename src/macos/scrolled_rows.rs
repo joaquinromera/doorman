@@ -67,6 +67,11 @@ impl ScrolledRows {
         self.stack.scrollPoint(top);
     }
 
+    /// Show the scroller for a moment, if there is more to scroll to.
+    pub fn flash_scroller(&self) {
+        self.scroll.flashScrollers();
+    }
+
     /// How far down the stack each row ends, from the first row on. Measured,
     /// since rows can differ in height.
     fn bottoms(&self) -> Vec<f64> {

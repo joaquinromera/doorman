@@ -62,7 +62,8 @@ impl PickerViews {
             .place(others + self.scrolled_rows.height(), screen);
     }
 
-    /// Show the panel over every app, with the keyboard in the search field.
+    /// Show the panel over every app, with the keyboard in the search field,
+    /// and hint at rows below the ones that show.
     pub fn bring_to_front(&self) {
         // Since macOS 14 activate() is only a request, which a background
         // app gets refused, and then the panel gets no keyboard.
@@ -70,6 +71,7 @@ impl PickerViews {
         NSApplication::sharedApplication(self.panel.mtm()).activateIgnoringOtherApps(true);
         self.panel.makeKeyAndOrderFront(None);
         self.panel.makeFirstResponder(Some(&self.search));
+        self.scrolled_rows.flash_scroller();
     }
 }
 
