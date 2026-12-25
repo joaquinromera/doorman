@@ -11,8 +11,8 @@ so the symptom of each is listed.
 2. **Open it once.** macOS blocks it, since it is not signed by a registered
    developer. Close the warning without moving Doorman to the Trash. Then,
    within the hour, go to System Settings > Privacy & Security, click Open
-   Anyway next to Doorman, and enter your password. It has no window or Dock icon, so nothing seems
-   to happen after that.
+   Anyway next to Doorman, and enter your password. It has no window or Dock
+   icon, so nothing seems to happen after that.
 
 3. **Default browser.** Pick Doorman in System Settings > Desktop &
    Dock > Default web browser. That list may leave it out, since it is not
