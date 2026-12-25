@@ -1,5 +1,8 @@
+//! Opening a picked row and reporting when its program cannot be started.
+
 use super::Picker;
 use doorman::launch;
+use gtk::prelude::*;
 use std::{io, time::Instant};
 
 impl Picker {
@@ -26,7 +29,7 @@ impl Picker {
 
     /// Say on the row of the choice at `index`, and on stderr, why it could
     /// not be opened.
-    fn show_failure(&self, index: usize, error: &io::Error) {
+    pub(super) fn show_failure(&self, index: usize, error: &io::Error) {
         let choice = &self.choices.borrow()[index];
         eprintln!("doorman: could not open {}: {error}", choice.title());
         self.rows.mark_failed(choice, error.to_string());

@@ -1,3 +1,5 @@
+//! Tests for dragging a row by its handle.
+
 use super::*;
 use crate::linux::testing::wait_for_layout;
 use std::{cell::Cell, rc::Rc};

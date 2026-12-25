@@ -91,5 +91,4 @@ fn highlight_row_at(list: &gtk::ListBox, y: f64) {
 }
 
 #[cfg(test)]
-#[path = "drag/tests.rs"]
 mod tests;
