@@ -3,8 +3,8 @@
 use super::shortcut;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, rc::Retained};
 use objc2_app_kit::{
-    NSBackingStoreType, NSColor, NSEvent, NSEventModifierFlags, NSGlassEffectView, NSPanel,
-    NSScreen, NSStatusWindowLevel, NSView, NSWindowSharingType, NSWindowStyleMask,
+    NSBackingStoreType, NSColor, NSEvent, NSGlassEffectView, NSPanel, NSScreen,
+    NSStatusWindowLevel, NSView, NSWindowSharingType, NSWindowStyleMask,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use std::cell::RefCell;
@@ -120,7 +120,7 @@ fn contains(rect: NSRect, point: NSPoint) -> bool {
 }
 
 fn shortcut_position(event: &NSEvent) -> Option<usize> {
-    let modifiers = event.modifierFlags() & NSEventModifierFlags::DeviceIndependentFlagsMask;
-    let key = event.charactersIgnoringModifiers()?.to_string();
-    shortcut::position(modifiers == NSEventModifierFlags::Command, &key)
+    // Shift still counts here, whatever the name says.
+    let typed = event.charactersIgnoringModifiers()?.to_string();
+    shortcut::position(&typed, event.keyCode(), event.modifierFlags())
 }
