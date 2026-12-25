@@ -9,6 +9,7 @@ scripts/coverage.sh              # fails on untested lines; cargo-llvm-cov
 scripts/mutants.sh               # fails on unchecked code; cargo-mutants
 # Linux only
 scripts/start-under-load.sh      # fails when a start hangs; weston, gdbus
+scripts/bundle-deb.sh && scripts/headless.sh scripts/check-deb.sh  # the .deb
 # macOS only
 scripts/bundle-macos.sh && scripts/bench-launch.py
 ```

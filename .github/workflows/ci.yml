@@ -58,3 +58,6 @@ jobs:
       # hundred did, so this takes hundreds: see TESTING.md.
       - if: runner.os == 'Linux'
         run: scripts/start-under-load.sh
+      # Fails when the package does not install, register, start or go away.
+      - if: runner.os == 'Linux'
+        run: scripts/bundle-deb.sh && scripts/headless.sh scripts/check-deb.sh
