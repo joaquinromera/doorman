@@ -50,6 +50,6 @@ how its browser failed, run the app from a terminal. A matching rule opens
 the link, and no app sent it, so rules with `app` stay out:
 
 ```sh
-~/Applications/Doorman.app/Contents/MacOS/doorman https://example.com  # macOS
+/Applications/Doorman.app/Contents/MacOS/doorman https://example.com  # macOS
 doorman https://example.com                                            # Linux
 ```

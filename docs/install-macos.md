@@ -5,11 +5,13 @@ so the symptom of each is listed.
 
 1. **Install.** Download `Doorman.dmg` from the latest release that has it,
    open it, and drag Doorman to Applications. Or build it
-   [from source](#from-source).
+   [from source](#from-source). If you have an older one in ~/Applications,
+   move it to the Trash first: with two, macOS may start either.
 
 2. **Open it once.** macOS blocks it, since it is not signed by a registered
-   developer: go to System Settings > Privacy & Security, and click Open
-   Anyway next to Doorman. It has no window or Dock icon, so nothing seems
+   developer. Close the warning without moving Doorman to the Trash. Then,
+   within the hour, go to System Settings > Privacy & Security, click Open
+   Anyway next to Doorman, and enter your password. It has no window or Dock icon, so nothing seems
    to happen after that.
 
 3. **Default browser.** Pick Doorman in System Settings > Desktop &
@@ -74,4 +76,4 @@ release has a signature of its own, so expect this after an update.
    open /Applications/Doorman.app
    ```
 
-Keep one copy only: with another in ~/Applications, macOS may start either.
+3. Go on from step 3 above, the default browser.
