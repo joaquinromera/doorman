@@ -4,7 +4,7 @@
 
 ### Changed
 
-- Linux: at most ten rows show and the rest scroll; Ctrl+0 opens the tenth.
+- At most ten rows show and the rest scroll; ⌘0 or Ctrl+0 opens the tenth.
 
 ### Fixed
 
@@ -15,6 +15,7 @@
 - Linux: a browser just opened took the keyboard from the next link's picker.
 - Linux: a local file opened in a Flatpak browser showed an error page.
 - macOS: a link was lost when the browser of its rule failed to open it.
+- macOS: with many rows the panel ran off the bottom of the screen.
 
 ## 0.3.0 - 2026-12-18
 

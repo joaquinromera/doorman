@@ -9,10 +9,10 @@ Set it as your default browser and every link you click asks where to open:
 which browser, and which profile, Safari profiles included.
 
 A Spotlight-like panel pops up. Type to filter, move with the arrow keys,
-open with Return or a click. ⌘1 to ⌘9 (Ctrl on Linux) open a row by its
-position, and on Linux Ctrl+0 opens the tenth. Escape opens nothing, and so
-does a click elsewhere on macOS. Drag a row by its handle to reorder; the
-order is remembered. On Linux at most ten rows show, and the rest scroll.
+open with Return or a click. With ⌘ (Ctrl on Linux), 1 to 9 open a row by
+its position and 0 opens the tenth. Escape opens nothing, and so does a
+click elsewhere on macOS. Drag a row by its handle to reorder; the order is
+remembered. At most ten rows show, and the rest scroll.
 
 macOS 26 or later, or Linux with GTK 4.12 or later. Windows has no picker
 yet; that and more are in [ROADMAP.md](ROADMAP.md).

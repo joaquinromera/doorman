@@ -26,10 +26,14 @@ Left to do:
   was closed and is started for one link takes it from the next picker.
 - Try the Snap and Flatpak browsers on other distributions than Ubuntu, and
   find Snaps where they are mounted elsewhere than `/snap/bin`.
-- Scroll the rows while one is dragged to their edge. With more than ten
-  rows, or than fit the screen, a row can only be dropped on one that shows.
 - List a Flatpak installed both system-wide and for your user once, not
   twice.
+
+## Reordering many rows
+
+- Scroll the rows while one is dragged to their edge, on Linux and macOS.
+  With more than ten rows, or than fit the screen, a row can only be dropped
+  on one that shows.
 
 ## Stale Safari profiles
 
