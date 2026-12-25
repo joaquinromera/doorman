@@ -1,5 +1,5 @@
-//! Discovery of Chrome-family browsers installed as Snaps or Flatpaks, against
-//! fake folders laid out the way each of the two does.
+//! Discovery of Chrome-family browsers installed as packages, Snaps or
+//! Flatpaks, against fake folders laid out the way each of them does.
 #![cfg(target_os = "linux")]
 
 mod scratch;
@@ -66,12 +66,38 @@ fn tells_apart_the_rows_of_a_browser_installed_two_ways() {
     let snap_data = "snap/chromium/common/chromium";
     install_with_work_profile(&scratch, "snap/bin/chromium", snap_data);
     let [bin, config, snap_bin] = ["bin", "config", "snap/bin"].map(|dir| scratch.0.join(dir));
-    let packaged = chromium::choices(chromium::BROWSERS, &bin, &config);
+    let packaged = chromium::packaged_choices(&bin, &config);
     let snap = chromium::choices_installed_as("snap", chromium::SNAPS, &snap_bin, &scratch.0);
     // Saved orders hold the ids of packaged browsers, so those stay.
     let rows = ["profile Default", "window Private", "window Guest"];
     assert_eq!(ids(&packaged), rows.map(|row| format!("Chromium {row}")));
     assert_eq!(ids(&snap), rows.map(|row| format!("snap Chromium {row}")));
+}
+
+#[test]
+fn finds_a_packaged_chromium_under_either_name_and_lists_it_once() {
+    let scratch = Scratch::new("chromium-names");
+    let [bin, config] = ["bin", "config"].map(|dir| scratch.0.join(dir));
+    let found = || {
+        let choices = chromium::packaged_choices(&bin, &config);
+        let rows = ["profile Default", "window Private", "window Guest"];
+        assert_eq!(ids(&choices), rows.map(|row| format!("Chromium {row}")));
+        PathBuf::from(&choices[0].app)
+    };
+    let fedoras = install_with_work_profile(&scratch, "bin/chromium-browser", "config/chromium");
+    assert_eq!(found(), fedoras);
+    let usual = install_with_work_profile(&scratch, "bin/chromium", "config/chromium");
+    assert_eq!(found(), usual);
+}
+
+#[test]
+fn leaves_out_a_packaged_command_that_only_starts_a_snap() {
+    let scratch = Scratch::new("snap-starter");
+    let app = install_with_work_profile(&scratch, "bin/chromium-browser", "config/chromium");
+    // How the one in Ubuntu's chromium-browser package begins.
+    fs::write(app, "#!/bin/sh\nif ! [ -x /snap/bin/chromium ]; then\n").unwrap();
+    let [bin, config] = ["bin", "config"].map(|dir| scratch.0.join(dir));
+    assert_eq!(ids(&chromium::packaged_choices(&bin, &config)), [""; 0]);
 }
 
 fn ids(choices: &[Choice]) -> Vec<&str> {

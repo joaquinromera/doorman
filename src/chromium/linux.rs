@@ -2,32 +2,33 @@
 
 use super::Browser;
 use crate::choice::{Choice, Target};
-use std::path::Path;
+use std::{fs::File, io::Read, path::Path, slice};
 
 pub const BROWSERS: &[Browser] = &[
     Browser {
         name: "Chrome",
-        app: "google-chrome-stable",
+        apps: &["google-chrome-stable"],
         data_dir: "google-chrome",
     },
     Browser {
         name: "Brave",
-        app: "brave-browser",
+        apps: &["brave-browser"],
         data_dir: "BraveSoftware/Brave-Browser",
     },
     Browser {
         name: "Edge",
-        app: "microsoft-edge-stable",
+        apps: &["microsoft-edge-stable"],
         data_dir: "microsoft-edge",
     },
     Browser {
         name: "Vivaldi",
-        app: "vivaldi-stable",
+        apps: &["vivaldi-stable"],
         data_dir: "vivaldi",
     },
     Browser {
         name: "Chromium",
-        app: "chromium",
+        // Fedora's package has only the second.
+        apps: &["chromium", "chromium-browser"],
         data_dir: "chromium",
     },
 ];
@@ -41,12 +42,12 @@ pub const SNAPS: &[Browser] = &[
     // +git/snap-from-source
     Browser {
         name: "Chromium",
-        app: "chromium",
+        apps: &["chromium"],
         data_dir: "snap/chromium/common/chromium",
     },
     Browser {
         name: "Brave",
-        app: "brave",
+        apps: &["brave"],
         data_dir: "snap/brave/current/.config/BraveSoftware/Brave-Browser",
     },
 ];
@@ -58,27 +59,27 @@ pub const SNAPS: &[Browser] = &[
 const FLATPAKS: &[Browser] = &[
     Browser {
         name: "Chrome",
-        app: "com.google.Chrome",
+        apps: &["com.google.Chrome"],
         data_dir: "com.google.Chrome/config/google-chrome",
     },
     Browser {
         name: "Brave",
-        app: "com.brave.Browser",
+        apps: &["com.brave.Browser"],
         data_dir: "com.brave.Browser/config/BraveSoftware/Brave-Browser",
     },
     Browser {
         name: "Edge",
-        app: "com.microsoft.Edge",
+        apps: &["com.microsoft.Edge"],
         data_dir: "com.microsoft.Edge/config/microsoft-edge",
     },
     Browser {
         name: "Vivaldi",
-        app: "com.vivaldi.Vivaldi",
+        apps: &["com.vivaldi.Vivaldi"],
         data_dir: "com.vivaldi.Vivaldi/config/vivaldi",
     },
     Browser {
         name: "Chromium",
-        app: "org.chromium.Chromium",
+        apps: &["org.chromium.Chromium"],
         data_dir: "org.chromium.Chromium/config/chromium",
     },
 ];
@@ -97,6 +98,26 @@ fn flatpak_target(app: &str, flags: &[&str]) -> Target {
 
 fn owned(flags: &[&str]) -> Vec<String> {
     flags.iter().map(|&flag| flag.into()).collect()
+}
+
+/// The choices of the browsers that have a command of their own in
+/// `applications`, where packages put them.
+pub fn packaged_choices(applications: &Path, app_data: &Path) -> Vec<Choice> {
+    let packaged = |b: &&Browser| {
+        b.find_in(applications)
+            .is_some_and(|app| !starts_a_snap(&app))
+    };
+    let choices = |b| super::choices(slice::from_ref(b), applications, app_data);
+    BROWSERS.iter().filter(packaged).flat_map(choices).collect()
+}
+
+/// Whether the command at `app` is a script that runs a snap, which has rows
+/// of its own. Ubuntu's chromium-browser package is only that, and says so in
+/// its first lines.
+fn starts_a_snap(app: &Path) -> bool {
+    let mut start = Vec::new();
+    let read = File::open(app).and_then(|file| file.take(1024).read_to_end(&mut start));
+    read.is_ok() && String::from_utf8_lossy(&start).contains("/snap/bin/")
 }
 
 /// The choices of `browsers` installed some other `way` than as a package,

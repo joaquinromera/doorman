@@ -6,27 +6,27 @@ use crate::choice::Target;
 pub const BROWSERS: &[Browser] = &[
     Browser {
         name: "Chrome",
-        app: "Google Chrome.app",
+        apps: &["Google Chrome.app"],
         data_dir: "Google/Chrome",
     },
     Browser {
         name: "Brave",
-        app: "Brave Browser.app",
+        apps: &["Brave Browser.app"],
         data_dir: "BraveSoftware/Brave-Browser",
     },
     Browser {
         name: "Edge",
-        app: "Microsoft Edge.app",
+        apps: &["Microsoft Edge.app"],
         data_dir: "Microsoft Edge",
     },
     Browser {
         name: "Vivaldi",
-        app: "Vivaldi.app",
+        apps: &["Vivaldi.app"],
         data_dir: "Vivaldi",
     },
     Browser {
         name: "Chromium",
-        app: "Chromium.app",
+        apps: &["Chromium.app"],
         data_dir: "Chromium",
     },
 ];

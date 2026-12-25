@@ -14,6 +14,7 @@
 - Linux: with more rows than fit the screen, the search field was off it.
 - Linux: a browser just opened took the keyboard from the next link's picker.
 - Linux: a local file opened in a Flatpak browser showed an error page.
+- Linux: Chromium from Fedora's package was not found.
 - macOS: a link was lost when the browser of its rule failed to open it.
 - macOS: with many rows the panel ran off the bottom of the screen.
 - From the tenth on, a browser's profiles were out of order: 10 before 2.
