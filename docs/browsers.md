@@ -32,6 +32,9 @@ lend it a file you open from anywhere else, as Flatpak's own menu entry does.
 The browser then shows an address in a folder of Flatpak's in place of the
 file's own, and nothing beside the file comes with it, so a page that keeps
 its images or styles in other files shows without them. The page opens at its
-top: a `#part` or `?query` after the file's name is lost. A folder is not
-lent, and neither is anything on a desktop without Flatpak's document portal:
-there the browser shows an error page, unless it was granted the place.
+top: a `#part` or `?query` after the file's name is lost. A symbolic link
+with an ending that is not exactly its file's, such as `report.html` for
+`report.htm`, still gives an error page there; anything after a dot in its
+name counts as an ending. A folder is not lent, and neither is anything on a
+desktop without Flatpak's document portal: there the browser shows an error
+page, unless it was granted the place.
