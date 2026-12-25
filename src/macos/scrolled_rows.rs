@@ -73,7 +73,7 @@ impl ScrolledRows {
     }
 
     /// How far down the stack each row ends, from the first row on. Measured,
-    /// since rows can differ in height.
+    /// so that only `row.rs` and the stack say how tall and far apart rows are.
     fn bottoms(&self) -> Vec<f64> {
         let stack_height = self.stack.bounds().size.height;
         let rows = self.stack.arrangedSubviews();
@@ -124,48 +124,38 @@ mod tests {
     use super::height_of_whole_rows;
 
     /// Where `count` rows of 56 points, 2 apart, end.
-    fn alike(count: usize) -> Vec<f64> {
+    fn rows(count: usize) -> Vec<f64> {
         (0..count).map(|row| 56.0 + 58.0 * row as f64).collect()
     }
 
     #[test]
     fn up_to_ten_rows_show_whole() {
-        assert_eq!(height_of_whole_rows(&alike(1), 1000.0), 56.0);
-        assert_eq!(height_of_whole_rows(&alike(9), 1000.0), 520.0);
-        assert_eq!(height_of_whole_rows(&alike(10), 1000.0), 578.0);
+        assert_eq!(height_of_whole_rows(&rows(1), 1000.0), 56.0);
+        assert_eq!(height_of_whole_rows(&rows(9), 1000.0), 520.0);
+        assert_eq!(height_of_whole_rows(&rows(10), 1000.0), 578.0);
     }
 
     #[test]
     fn of_more_rows_ten_show() {
-        assert_eq!(height_of_whole_rows(&alike(11), 1000.0), 578.0);
-        assert_eq!(height_of_whole_rows(&alike(44), 1000.0), 578.0);
+        assert_eq!(height_of_whole_rows(&rows(11), 1000.0), 578.0);
+        assert_eq!(height_of_whole_rows(&rows(44), 1000.0), 578.0);
     }
 
     #[test]
     fn a_low_screen_shows_the_rows_that_fit_whole() {
-        assert_eq!(height_of_whole_rows(&alike(44), 578.0), 578.0);
-        assert_eq!(height_of_whole_rows(&alike(44), 577.0), 520.0);
-        assert_eq!(height_of_whole_rows(&alike(10), 300.0), 288.0);
+        assert_eq!(height_of_whole_rows(&rows(44), 578.0), 578.0);
+        assert_eq!(height_of_whole_rows(&rows(44), 577.0), 520.0);
+        assert_eq!(height_of_whole_rows(&rows(10), 300.0), 288.0);
     }
 
     #[test]
     fn one_row_shows_even_without_room() {
-        assert_eq!(height_of_whole_rows(&alike(44), 20.0), 56.0);
-        assert_eq!(height_of_whole_rows(&alike(44), -20.0), 56.0);
+        assert_eq!(height_of_whole_rows(&rows(44), 20.0), 56.0);
+        assert_eq!(height_of_whole_rows(&rows(44), -20.0), 56.0);
     }
 
     #[test]
     fn no_rows_take_no_height() {
         assert_eq!(height_of_whole_rows(&[], 1000.0), 0.0);
-    }
-
-    #[test]
-    fn a_taller_row_counts_when_among_the_first_ten() {
-        let mut bottoms = alike(12);
-        bottoms[2..].iter_mut().for_each(|bottom| *bottom += 20.0);
-        assert_eq!(height_of_whole_rows(&bottoms, 1000.0), 598.0);
-        let mut bottoms = alike(12);
-        bottoms[10..].iter_mut().for_each(|bottom| *bottom += 20.0);
-        assert_eq!(height_of_whole_rows(&bottoms, 1000.0), 578.0);
     }
 }
