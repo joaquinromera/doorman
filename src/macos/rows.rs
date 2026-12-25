@@ -87,15 +87,17 @@ impl Rows {
         found.map(|(_, choice)| *choice)
     }
 
-    /// The choice of the row that shows at height `y` in the stack.
-    pub fn choice_under(&self, y: f64) -> Option<usize> {
-        self.row_under(y).map(|(_, choice)| choice)
+    /// The choice of the row that shows at height `y` in the stack, or of the
+    /// first or last one that shows when `y` is beyond it.
+    pub fn choice_nearest(&self, y: f64) -> Option<usize> {
+        let nearest = within(y, &extent(self.stack.visibleRect()));
+        self.row_under(nearest).map(|(_, choice)| choice)
     }
 
     /// The row that shows at height `y` in the stack, with the choice it opens.
     /// None where the rows are scrolled out of view.
     pub fn row_under(&self, y: f64) -> Option<(Retained<NSBox>, usize)> {
-        let covers = |rect: NSRect| (rect.origin.y..rect.origin.y + rect.size.height).contains(&y);
+        let covers = |rect: NSRect| extent(rect).contains(&y);
         if !covers(self.stack.visibleRect()) {
             return None;
         }
@@ -143,5 +145,30 @@ impl Rows {
             .enumerate()
             .for_each(|(i, (row, _))| row::set_highlighted(row, i == position));
         self.highlighted.set(position);
+    }
+}
+
+/// Where `rect` begins and ends, from the bottom up.
+fn extent(rect: NSRect) -> Range<f64> {
+    rect.origin.y..rect.origin.y + rect.size.height
+}
+
+/// `y`, or the height just inside `extent` that is nearest to it.
+fn within(y: f64, extent: &Range<f64>) -> f64 {
+    const INSIDE: f64 = 1.0;
+    y.min(extent.end - INSIDE).max(extent.start)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::within;
+
+    #[test]
+    fn a_height_beyond_the_edges_comes_back_just_inside() {
+        let showing = 100.0..678.0;
+        assert_eq!(within(300.0, &showing), 300.0);
+        assert_eq!(within(20.0, &showing), 100.0);
+        assert!(showing.contains(&within(900.0, &showing)));
+        assert!(showing.contains(&within(678.0, &showing)));
     }
 }

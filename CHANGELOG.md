@@ -18,6 +18,8 @@
 - Linux: a local file opened in a Flatpak browser showed an error page.
 - Linux: Chromium from Fedora's package was not found.
 - macOS: a link was lost when the browser of its rule failed to open it.
+- macOS: with many rows, dragging one lagged behind the pointer.
+- macOS: a row dragged fast past the last one landed short of it.
 - macOS: with many rows the panel ran off the bottom of the screen.
 - macOS: ⌘ and a digit opened nothing with Caps Lock on or from the keypad.
 - ⌘ or Ctrl and a digit opened nothing on keyboards whose digits need Shift.
