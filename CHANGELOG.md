@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-26
+
 ### Added
 
 - Windows: a first version, with an installer.
