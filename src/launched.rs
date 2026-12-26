@@ -1,4 +1,4 @@
-//! The browsers the macOS app just gave a link to. Each is about to come
+//! The browsers the macOS or Windows app just gave a link to. Each is about to come
 //! forward, which takes the keyboard from a picker already up for the next
 //! link.
 
@@ -20,7 +20,7 @@ pub struct Launched(Vec<Launch>);
 struct Launch {
     /// The place of the link in the order they arrived.
     link: usize,
-    /// The browser's .app bundle.
+    /// The browser's .app bundle, or on Windows its program.
     app: String,
     given: Instant,
     came: Option<Instant>,

@@ -1,8 +1,8 @@
 //! The Linux app: takes the links given to the default browser, opens each
 //! by rule or shows a picker for it, in turn, and quits when none are left.
 
-use super::{link::Link, links::Links, opening, picker};
-use doorman::{all_choices, choice::Choice, link_queue::Queued};
+use super::{links::Links, opening, picker};
+use doorman::{all_choices, choice::Choice, link::Link, link_queue::Queued};
 use gtk::{gdk, gio, glib, prelude::*};
 use std::{ffi::OsString, path::Path, rc::Rc};
 
@@ -80,7 +80,7 @@ fn show_picker(
         move |row: &Choice| opening::open_picked(&picked_app, &picked_links, &queued, row);
     let launches = links.launches.clone();
     let picker = picker::show(app, &url, choices, launches, on_pick, on_finish);
-    failure.inspect(|(row, reason)| picker.show_failure(row, reason));
+    failure.inspect(|(row, why)| picker.show_failure(row, &why.reason));
 }
 
 pub fn load_style() {

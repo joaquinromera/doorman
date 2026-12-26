@@ -2,14 +2,20 @@
 //! what Windows brings.
 
 mod app;
+mod arrival;
+mod first;
 mod fonts;
+mod front;
+mod hand_over;
 mod layout;
+mod mailbox;
 mod message;
 mod paint;
 mod picker;
 mod screen;
 #[cfg(test)]
 mod testing;
+mod user;
 mod view;
 mod window;
 

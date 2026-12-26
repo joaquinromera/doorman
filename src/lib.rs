@@ -9,6 +9,8 @@ pub mod chromium_profile;
 pub mod initial;
 pub mod launch;
 pub mod launched;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+pub mod link;
 pub mod link_queue;
 pub mod local_time;
 pub mod order;

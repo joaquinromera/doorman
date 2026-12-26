@@ -10,7 +10,6 @@ mod height_limit;
 mod input_method;
 mod keys;
 mod launches;
-mod link;
 mod links;
 mod lost_keyboard;
 mod opening;

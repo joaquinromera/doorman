@@ -23,6 +23,7 @@ mod on_windows {
         os::windows::process::CommandExt,
         process::{Child, Command},
         ptr::null,
+        sync::{Mutex, PoisonError},
         thread,
         time::Duration,
     };
@@ -36,6 +37,10 @@ mod on_windows {
             WindowsAndMessaging::{FindWindowW, IsIconic, IsWindowVisible, PostMessageW, WM_CLOSE},
         },
     };
+
+    /// Held by a test that has a picker up: the next would leave its link to
+    /// that one.
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
     /// Doorman started with `link` by a program that asks it to come up
     /// minimized, as a shortcut can, and that ends when Doorman does.
@@ -93,15 +98,35 @@ mod on_windows {
 
     #[test]
     fn shows_a_sharp_picker_for_a_link_and_ends_when_it_is_closed() {
+        let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doorman = doorman("https://example.com");
         let sharp = wait_for(picker).map(|picker| {
             let sharp = draws_at_its_own_scale(picker);
-            // SAFETY: a message that carries nothing.
-            unsafe { PostMessageW(picker, WM_CLOSE, 0, 0) };
+            close(picker);
             sharp
         });
         let ended = ends_well(&mut doorman);
         assert_eq!(sharp, Some(true), "none when no picker came up");
         assert!(ended);
+    }
+
+    fn close(picker: HWND) {
+        // SAFETY: a message that carries nothing.
+        unsafe { PostMessageW(picker, WM_CLOSE, 0, 0) };
+    }
+
+    #[test]
+    fn a_second_one_leaves_its_link_to_the_first() {
+        let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut first = doorman("https://a.example");
+        let up = wait_for(picker).expect("no picker came up");
+        let second_ended = ends_well(&mut doorman("https://b.example"));
+        close(up);
+        let next = wait_for(|| picker().filter(|&next| next != up));
+        next.into_iter().for_each(close);
+        let first_ended = ends_well(&mut first);
+        assert!(second_ended, "two at a time");
+        assert!(next.is_some(), "its link was lost");
+        assert!(first_ended);
     }
 }

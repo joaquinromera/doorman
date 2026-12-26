@@ -1,23 +1,18 @@
 //! Giving links to browsers, and hearing whether they got them.
 
-use super::{app, link::Link, links::Links};
+use super::{app, links::Links};
 use doorman::{
     choice::Choice,
     launch::{self, NotOpened},
+    link::Link,
     link_queue::Queued,
 };
 use gtk::{gio, glib, prelude::*};
 use std::{
     rc::Rc,
-    sync::mpsc::{self, Receiver, RecvTimeoutError},
-    time::{Duration, Instant},
+    sync::mpsc::{self, Receiver},
+    time::Instant,
 };
-
-/// How long the program started for a link may take to fail. Most are scripts
-/// that start the browser, or `snap` or `flatpak`: without a browser to start
-/// they end within a moment. One still running by then is the browser, which
-/// ends when it is quit, whichever way.
-const TIME_TO_FAIL: Duration = Duration::from_secs(3);
 
 type Ended = Result<(), NotOpened>;
 
@@ -66,7 +61,7 @@ fn listen(
     let (sent, row) = (queued.clone(), row.id.clone());
     let stay = app.hold();
     glib::spawn_future_local(async move {
-        let ended = gio::spawn_blocking(move || failed_within(TIME_TO_FAIL, &told)).await;
+        let ended = gio::spawn_blocking(move || launch::failure_told(&told)).await;
         match ended.expect("waiting does not panic") {
             None => links.queue.borrow_mut().opened(),
             Some(why) => ask_again(&links, sent, row, why),
@@ -76,18 +71,11 @@ fn listen(
     });
 }
 
-/// Why the program failed, if `told` says so within `limit`.
-fn failed_within(limit: Duration, told: &Receiver<Ended>) -> Option<NotOpened> {
-    let ended = told.recv_timeout(limit);
-    let still_runs = |_: RecvTimeoutError| Ok(());
-    ended.unwrap_or_else(still_runs).err()
-}
-
 /// Have `sent`, which `row` failed to open, wait for the picker.
 fn ask_again(links: &Links, mut sent: Queued<Link>, row: String, why: NotOpened) {
     eprintln!("doorman: {why}");
     links.launches.failed(&row);
-    sent.link.failed_with(row, why.reason);
+    sent.link.failed_with(row, why);
     links.queue.borrow_mut().failed(sent);
 }
 

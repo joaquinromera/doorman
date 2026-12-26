@@ -82,7 +82,9 @@ jobs:
       # from nothing that it starts with.
       - if: github.event_name == 'workflow_dispatch'
         env:
-          CARGO_MUTANTS_JOBS: 2
+          # One at a time on Windows: Doormans tested side by side would hand
+          # each other their links.
+          CARGO_MUTANTS_JOBS: ${{ runner.os == 'Windows' && 1 || 2 }}
         run: scripts/mutants.sh
       # No mutants, so no results, on main.
       - if: always() && github.event_name != 'push'

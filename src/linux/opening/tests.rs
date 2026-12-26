@@ -3,7 +3,7 @@
 use super::*;
 use crate::linux::testing::{application, choice, texts, wait_until};
 use doorman::choice::Target;
-use std::{env, fs, path::PathBuf};
+use std::{env, fs, path::PathBuf, time::Duration};
 
 /// Broken starts a program that ends with an error, Gone names one that is
 /// not there, and Works starts one that ends well.
@@ -157,12 +157,4 @@ fn says_at_once_that_a_picked_program_cannot_start() {
     assert!(says.starts_with("Could not open: "));
     assert!(!taken.has_launched());
     taken.close_picker();
-}
-
-#[test]
-fn a_program_still_running_when_time_is_up_has_the_link() {
-    let (tell, told) = mpsc::channel();
-    assert_eq!(failed_within(Duration::from_millis(1), &told), None);
-    tell.send(Ok(())).unwrap();
-    assert_eq!(failed_within(TIME_TO_FAIL, &told), None);
 }

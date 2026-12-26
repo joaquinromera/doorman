@@ -1,5 +1,7 @@
 //! What the tests of the Windows front end share.
 
+pub mod on_screen;
+
 use doorman::choice::{Choice, Target};
 use std::{
     collections::HashSet,

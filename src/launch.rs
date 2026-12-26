@@ -7,12 +7,16 @@ use std::{
     thread,
 };
 
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+mod early_end;
 #[cfg(target_os = "linux")]
 mod linux;
 mod row;
 #[cfg(target_os = "windows")]
 mod windows;
 
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+pub use early_end::failure_told;
 pub use row::{NotOpened, open_row_then};
 
 /// Only web links and local files get through, since the URL ends up as a

@@ -52,9 +52,11 @@ exclude_re = [
     "input_method.rs.*replace start with \\(\\)$",
     # What Windows takes combined with | shares no bit either.
     "src/windows/.* replace \\| with \\^",
-    # It tells only with a browser open behind another program's window:
-    # without this the browser stays there. Tried by hand on Windows 11.
-    "replace Window::let_the_next_come_forward with \\(\\)$",
+    # They tell only with a browser that takes the front or stays behind.
+    # Tried by hand on Windows 11, without them: the next picker loses the
+    # keyboard, or a browser already open stays behind other windows.
+    "src/windows/front.rs.* replace (keep|give) with \\(\\)$",
+    "src/windows/hand_over.rs.* replace let_come_forward with \\(\\)$",
     # Showing the picker mostly gives it the keyboard already. Whether asking
     # changes that depends on the program in front, so a test would be flaky.
     "replace Window::take_keyboard with \\(\\)$",

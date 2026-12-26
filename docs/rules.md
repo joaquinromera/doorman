@@ -3,7 +3,7 @@
 A rule opens matching links without showing the panel. Write them in
 `rules.json`, in `~/Library/Application Support/Doorman/` on macOS and in
 `$XDG_CONFIG_HOME/doorman/` on Linux, which is `~/.config/doorman/` unless
-set:
+set. On Windows, which has no installer yet, it is `%APPDATA%\Doorman\`:
 
 ```json
 [
@@ -27,22 +27,22 @@ The first rule whose conditions all hold wins; a rule without conditions
 always matches. `browser` and `profile` are the names the panel shows, in
 any case. An app's bundle id is the surest of its names and comes from
 `osascript -e 'id of app "Slack"'`. A rule with `app` never matches when
-macOS does not say who sent the link, and never on Linux, where nothing
-says it.
+macOS does not say who sent the link, and never on Linux or Windows, where
+nothing says it.
 
 The panel shows as usual when no rule matches, or when the matching rule
 names no row or a name that two rows share (later rules are not tried). It
 also shows, a moment after the click, when the rule's browser cannot be
 opened, as with one that is damaged or being replaced by an update: macOS
-refuses to open its app, or on Linux its program ends with an error within
-three seconds. A link that Safari cannot open in its profile opens outside
+refuses to open its app, or on Linux and Windows its program ends with an
+error within three seconds. A link that Safari cannot open in its profile opens outside
 it, and says so; only one that Safari cannot open at all, or not in a
 private window, asks again.
 
 To get the panel although a rule matches, hold Option on macOS until it
 appears, then let go: while Option is down the panel only takes clicks. On
-Linux hold Alt as you click. Only X11 reports it; on Wayland the rules
-always apply.
+Linux and Windows hold Alt as you click. On Linux only X11 reports it; on
+Wayland the rules always apply.
 
 Anything wrong in the file, such as an unknown key, turns every rule off.
 To see why, why a rule found no row and which rows there are to name, or
