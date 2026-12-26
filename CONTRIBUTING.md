@@ -8,8 +8,10 @@ the issues.
 
 Build and install from source as the install pages say, on
 [macOS](docs/install-macos.md) or [Linux](docs/install-linux.md).
-On Windows, `cargo run -- https://example.com` shows a picker; nothing
-installs it yet.
+On Windows, `cargo run -- https://example.com` shows a picker. Nothing
+installs it yet: put `target\release\doorman.exe` where it can stay and open
+it, which registers it as a browser and opens Settings to make it the
+default. `doorman --unregister` takes that back.
 
 ## Before a pull request
 

@@ -6,7 +6,6 @@
 use super::{
     arrival, hand_over,
     mailbox::Mailbox,
-    screen,
     user::{AtTheScreen, User},
 };
 use doorman::{
@@ -19,6 +18,7 @@ use doorman::{
 };
 use std::{
     cell::RefCell,
+    collections::VecDeque,
     path::PathBuf,
     sync::mpsc::{self, Receiver, Sender},
     thread,
@@ -31,13 +31,8 @@ const NAME: &str = "Doorman";
 /// How long to try to reach the first Doorman before doing without it.
 const PATIENCE: Duration = Duration::from_secs(5);
 
-/// Run the app, which Windows starts once for each link.
-pub fn run() {
-    screen::draw_at_its_own_scale();
-    // One that is no Unicode is no link either.
-    let args = std::env::args_os().skip(1);
-    let urls = args.filter_map(|arg| arg.into_string().ok());
-    let mut urls = urls.filter(|url| launch::is_browsable(url)).collect();
+/// Open `urls`. Windows starts a Doorman for each link.
+pub fn run(mut urls: VecDeque<String>) {
     let Some(_turn) = hand_over::unless_first(NAME, &mut urls, PATIENCE) else {
         return;
     };

@@ -1,4 +1,4 @@
-//! Saying that a link could not be opened.
+//! Saying what went wrong.
 
 use super::wide;
 use doorman::launch::NotOpened;
@@ -10,7 +10,12 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 // shortcut: a box of its own, until the picker says it in the row, as on
 // Linux.
 pub fn show_failure(failure: &NotOpened) {
-    let (text, title) = (wide(&format!("Doorman {failure}")), wide("Doorman"));
+    show(&format!("Doorman {failure}"));
+}
+
+/// Show `text` until it is dismissed.
+pub fn show(text: &str) {
+    let (text, title) = (wide(text), wide("Doorman"));
     let style = MB_TOPMOST | MB_ICONWARNING | MB_SETFOREGROUND;
     // SAFETY: both texts end in a zero and outlive the call.
     unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), style) };

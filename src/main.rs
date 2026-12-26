@@ -24,7 +24,7 @@ fn main() -> gtk::glib::ExitCode {
 }
 
 #[cfg(target_os = "windows")]
-fn main() {
+fn main() -> std::process::ExitCode {
     doorman::timing::mark("launched");
-    windows::run();
+    windows::run()
 }

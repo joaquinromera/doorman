@@ -11,15 +11,15 @@ profiles, and the command that opens a link in each, tested in CI and
 tried on Windows 11 with all five installed.
 Running `doorman <link>` on Windows opens the link by rule or shows a
 picker with the rows, to move through with the arrows and open with Return
-or a click. One Doorman takes all links, in turn.
+or a click. One Doorman takes all links, in turn. Opened without a link,
+it registers as a browser and opens the page of Settings that makes it the
+default one.
 
 Left to do:
 
 - [The rest of the picker](https://github.com/joaquinromera/doorman/issues/114):
   search, shortcuts, scrolling, pictures and reordering.
-- [Registering as a browser](https://github.com/joaquinromera/doorman/issues/115),
-  so Doorman can be the default one, and then
-  [an installer](https://github.com/joaquinromera/doorman/issues/108).
+- [An installer](https://github.com/joaquinromera/doorman/issues/108).
 - Browsers installed from the Microsoft Store.
 
 ## Linux

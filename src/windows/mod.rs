@@ -3,6 +3,9 @@
 
 mod app;
 mod arrival;
+mod default_browser;
+mod errand;
+mod file_link;
 mod first;
 mod fonts;
 mod front;
@@ -12,14 +15,30 @@ mod mailbox;
 mod message;
 mod paint;
 mod picker;
+mod registration;
+mod registry;
 mod screen;
+mod shell;
 #[cfg(test)]
 mod testing;
 mod user;
 mod view;
 mod window;
 
-pub use app::run;
+use errand::Errand;
+use registry::Registry;
+use std::process::ExitCode;
+
+/// Do what Doorman was started for.
+pub fn run() -> ExitCode {
+    // What is no Unicode is nothing it takes, but not nothing either.
+    let args = std::env::args_os().skip(1);
+    let args: Vec<_> = args
+        .map(|arg| arg.into_string().unwrap_or_default())
+        .collect();
+    screen::draw_at_its_own_scale();
+    Errand::of(&args).run(&Registry::of_this_user(), shell::open)
+}
 
 /// `text` as Windows takes it: UTF-16, ended by a zero.
 fn wide(text: &str) -> Vec<u16> {
