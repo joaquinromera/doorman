@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- macOS: no more square corner behind the panel's rounded corners.
 - macOS: with Safari open, the panel waited some 30 ms for Safari's profiles.
 - Linux: the picker could fail to appear, with IBus and without GVfs.
 - Linux: a link was lost when the browser picked for it could not be started.
