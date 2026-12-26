@@ -116,6 +116,7 @@ dependencies = [
  "rusqlite",
  "serde_json",
  "unicode-segmentation",
+ "windows-sys",
 ]
 
 [[package]]

@@ -17,7 +17,7 @@ scripts/bundle-dmg.sh && scripts/check-dmg.sh  # the .dmg
 
 On Linux the window tests need a display: `scripts/headless.sh cargo test`
 gives them a hidden one, using weston. On Windows, run the scripts from Git
-Bash, as CI does.
+Bash, as CI does, and from the desktop: over SSH no window ever shows.
 
 ## Coverage
 

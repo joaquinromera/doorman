@@ -8,7 +8,8 @@ the issues.
 
 Build and install from source as the install pages say, on
 [macOS](docs/install-macos.md) or [Linux](docs/install-linux.md).
-Windows builds and runs the tests, but has no picker yet.
+On Windows, `cargo run -- https://example.com` shows a picker; nothing
+installs it yet.
 
 ## Before a pull request
 

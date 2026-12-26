@@ -27,13 +27,14 @@ additional_cargo_test_args = [
 ]
 
 # A window test that waits for what a mutant keeps from happening gives up
-# after 5 seconds. Several fail for one mutant, which in the 20 seconds
-# cargo-mutants gives by default would show as a timeout, not as caught.
+# after 5 seconds, on Windows after 15. Several can fail for one mutant,
+# which in the 20 seconds cargo-mutants gives by default would show as a
+# timeout, not as caught.
 minimum_test_timeout = 60
 
 # Mutants no test here can catch: most behave exactly like the code they
-# replace, one needs a desktop the tests do not run on, and the last
-# only tells in a race.
+# replace, some need a desktop the tests do not run on, and one only
+# tells in a race.
 exclude_re = [
     # With from == to, both arms rotate a single row.
     "replace < with <= in move_choice$",
@@ -49,4 +50,15 @@ exclude_re = [
     # no test can make that the one it runs. scripts/start-under-load.sh
     # starts the app enough times to meet it.
     "input_method.rs.*replace start with \\(\\)$",
+    # What Windows takes combined with | shares no bit either.
+    "src/windows/.* replace \\| with \\^",
+    # It tells only with a browser open behind another program's window:
+    # without this the browser stays there. Tried by hand on Windows 11.
+    "replace Window::let_the_next_come_forward with \\(\\)$",
+    # Showing the picker mostly gives it the keyboard already. Whether asking
+    # changes that depends on the program in front, so a test would be flaky.
+    "replace Window::take_keyboard with \\(\\)$",
+    "src/windows/picker.rs.* delete ! in Picker<'a>::paint$",
+    # Windows does not say how a window's corners are drawn.
+    "replace round_corners with \\(\\)$",
 ]

@@ -14,8 +14,8 @@ its position and 0 opens the tenth. Escape opens nothing, and so does a
 click elsewhere on macOS. Drag a row by its handle to reorder; the order is
 remembered. At most ten rows show, and the rest scroll.
 
-macOS 26 or later, or Linux with GTK 4.12 or later. Windows has no picker
-yet; that and more are in [ROADMAP.md](ROADMAP.md).
+macOS 26 or later, or Linux with GTK 4.12 or later. Windows is being
+worked on; that and more are in [ROADMAP.md](ROADMAP.md).
 
 ## What it finds
 
