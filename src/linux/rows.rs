@@ -1,8 +1,8 @@
 //! The rows on screen: which choice each one opens, and which one is
 //! highlighted for Return.
 
-use super::{empty_list, keys, row, scrolled_rows};
-use doorman::choice::Choice;
+use super::{empty_list, row, scrolled_rows};
+use doorman::{choice::Choice, row_digits};
 use gtk::prelude::*;
 use std::{cell::RefCell, collections::HashMap};
 
@@ -49,7 +49,7 @@ impl Rows {
             .collect();
         for (position, &i) in matching.iter().enumerate() {
             let failure = failures.get(&choices[i].id).map(String::as_str);
-            let row = row::choice_row(&choices[i], keys::digit(position), failure);
+            let row = row::choice_row(&choices[i], row_digits::digit(position), failure);
             self.list.append(&row);
         }
         if matching.is_empty() {

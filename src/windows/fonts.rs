@@ -35,7 +35,7 @@ impl Drop for Fonts {
 
 /// The font whose letters are `size` pixels tall, not counting the space
 /// above them, which a negative height asks for.
-fn font(size: i32) -> HFONT {
+pub fn font(size: i32) -> HFONT {
     let (face, weight) = (wide(FACE), FW_NORMAL as i32);
     let (charset, quality) = (DEFAULT_CHARSET as u32, CLEARTYPE_QUALITY as u32);
     // SAFETY: `face` ends in a zero and outlives the call.
@@ -60,12 +60,12 @@ fn font(size: i32) -> HFONT {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::{super::testing::one_at_a_time, *};
     use windows_sys::Win32::Graphics::Gdi::{GetObjectW, LOGFONTW};
 
     /// The height and the face of `font`, unless it was freed.
-    fn height_and_face(font: HFONT) -> Option<(i32, String)> {
+    pub fn height_and_face(font: HFONT) -> Option<(i32, String)> {
         let mut about = LOGFONTW::default();
         let size = size_of::<LOGFONTW>() as i32;
         // SAFETY: `about` is of the size given.

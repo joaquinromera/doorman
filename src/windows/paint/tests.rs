@@ -7,14 +7,18 @@ use windows_sys::Win32::Foundation::COLORREF;
 /// The picker drawn with `choices` at 100%, `down` rows below the first
 /// highlighted, on a screen with room for three.
 fn drawn(url: &str, choices: &[Choice], down: usize) -> (Canvas, Layout) {
-    let view = (0..down).fold(View::new(choices.len(), 3), |view, _| view.down());
-    let layout = Layout::new(96, view.shown());
+    let mut rows = Rows::new(choices, 3);
+    rows.view = (0..down).fold(rows.view, |view, _| view.down());
+    drawn_rows(url, &rows)
+}
+
+fn drawn_rows(url: &str, rows: &Rows) -> (Canvas, Layout) {
+    let layout = Layout::new(96, rows.view.shown());
     let fonts = Fonts::new(&layout);
     let canvas = Canvas::new(600, layout.height());
     let scene = Scene {
         url,
-        choices,
-        view,
+        rows,
         layout: &layout,
         fonts: &fonts,
     };
@@ -60,13 +64,13 @@ fn writes_the_link_and_every_row_with_the_highlighted_one_filled() {
 #[test]
 fn draws_the_rows_in_view() {
     let choices = rows(5);
-    let picture = |from: usize, down| {
-        let (canvas, layout) = drawn("https://x.y", &choices[from..], down);
-        canvas.pixels(layout.row(2))
-    };
     // Four rows down of five, the last of the three in view is the fifth.
-    assert!(picture(0, 4) == picture(2, 2));
-    assert!(picture(0, 4) != picture(0, 2));
+    let names = |from, down| {
+        let (canvas, layout) = drawn("https://x.y", &choices[from..], down);
+        canvas.pixels(layout.names_and_hint(layout.row(2)).0)
+    };
+    assert!(names(0, 4) == names(2, 2));
+    assert!(names(0, 4) != names(0, 2));
 }
 
 #[test]
@@ -90,7 +94,7 @@ fn says_so_when_there_are_no_rows() {
     let (canvas, layout) = drawn("https://x.y", &[], 0);
     assert!(has_text(&canvas, layout.indented(layout.row(0))));
     assert_eq!(
-        canvas.color(12, 44),
+        canvas.color(12, 93),
         color(COLOR_WINDOW),
         "none highlighted"
     );
@@ -121,4 +125,48 @@ fn writes_a_title_in_full_and_as_it_is() {
     assert!(picture("One") != picture("Ode"));
     // Windows takes an & for a mark of its own, unless told not to.
     assert!(picture("R&") != picture("R"));
+}
+
+#[test]
+fn shows_the_keys_of_the_first_ten_rows() {
+    let choices: Vec<_> = (0..11).map(|_| choice("Same", "whoami.exe")).collect();
+    let mut rows = Rows::new(&choices, 3);
+    let hints = |rows: &Rows| {
+        let (canvas, layout) = drawn_rows("https://x.y", rows);
+        let hint = |row| layout.names_and_hint(layout.indented(layout.row(row))).1;
+        [0, 1, 2].map(|row| canvas.pixels(hint(row)))
+    };
+    let [_, second, third] = hints(&rows);
+    assert!(second != third, "Ctrl+2 and Ctrl+3");
+    rows.view = rows.view.scrolled(8);
+    let [_, tenth, eleventh] = hints(&rows);
+    assert!(tenth != eleventh);
+    assert!(eleventh.iter().all(|&dot| dot == color(COLOR_WINDOW)));
+}
+
+#[test]
+fn marks_which_rows_are_in_view_only_when_not_all_are() {
+    let marked = |count| {
+        let (canvas, layout) = drawn("https://x.y", &rows(count), 0);
+        let first = layout.row(0);
+        canvas.color(594, first.top) == color(COLOR_GRAYTEXT)
+    };
+    assert!(marked(4));
+    assert!(!marked(3));
+}
+
+#[test]
+fn draws_a_line_between_the_link_and_the_rows() {
+    let (canvas, layout) = drawn("https://x.y", &rows(1), 0);
+    let line = layout.line();
+    assert_eq!(canvas.color(line.left, line.top), color(COLOR_3DLIGHT));
+}
+
+#[test]
+fn says_so_when_the_search_leaves_no_row() {
+    let choices = rows(3);
+    let mut rows = Rows::new(&choices, 3);
+    rows.show_matching("nothing");
+    let (canvas, layout) = drawn_rows("https://x.y", &rows);
+    assert!(has_text(&canvas, layout.indented(layout.row(0))));
 }

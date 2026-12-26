@@ -1,7 +1,7 @@
 //! The bare window of a picker: no title bar, over the other windows, and
 //! what it is told goes to the picker.
 
-use super::{front, picker::Picker, wide};
+use super::{at_once, front, layout::Layout, picker::Picker, search::Search, wide};
 use std::{
     ptr::{null, null_mut},
     sync::Once,
@@ -10,17 +10,14 @@ use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
     Graphics::{
         Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute},
-        Gdi::{
-            BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject,
-            EndPaint, HDC, InvalidateRect, PAINTSTRUCT, SRCCOPY, SelectObject,
-        },
+        Gdi::{HDC, InvalidateRect},
     },
     UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GWLP_USERDATA,
-        GetClientRect, GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, PostMessageW,
-        RegisterClassW, SET_WINDOW_POS_FLAGS, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
-        SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, WM_APP, WM_NULL, WNDCLASSW,
-        WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+        GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, PostMessageW, RegisterClassW,
+        SET_WINDOW_POS_FLAGS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
+        SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, TranslateMessage, WM_APP, WM_KEYDOWN,
+        WM_NULL, WNDCLASSW, WS_CLIPCHILDREN, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
     },
 };
 
@@ -30,38 +27,26 @@ pub const CLASS: &str = "DoormanPicker";
 /// A message of our own: time to take the keyboard back.
 pub const TAKE_KEYBOARD: u32 = WM_APP;
 
+/// How tall the letters in the search field are, on a screen at 100%.
+const LETTERS: i32 = 20;
+
+const WHERE_IT_IS: SET_WINDOW_POS_FLAGS = SWP_NOMOVE | SWP_NOACTIVATE;
+
 const SHOWN_WHERE_IT_IS: SET_WINDOW_POS_FLAGS =
     SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER;
 
-pub struct Window(HWND);
+pub struct Window {
+    window: HWND,
+    pub search: Search,
+}
 
 impl Window {
-    /// A window not shown yet, over `area` of the screen.
-    pub fn new(area: &RECT) -> Self {
-        register_class();
-        let (class, title) = (wide(CLASS), wide("Doorman"));
-        let (width, height) = (area.right - area.left, area.bottom - area.top);
-        let (none, style) = (null_mut(), WS_EX_TOPMOST | WS_EX_TOOLWINDOW);
-        // SAFETY: both texts end in a zero and outlive the call.
-        let window = unsafe {
-            CreateWindowExW(
-                style,
-                class.as_ptr(),
-                title.as_ptr(),
-                WS_POPUP,
-                area.left,
-                area.top,
-                width,
-                height,
-                none,
-                none,
-                none,
-                null(),
-            )
-        };
-        assert!(!window.is_null(), "Windows made no window");
-        round_corners(window);
-        Self(window)
+    /// A window not shown yet, with `layout`, in the middle of `screen`.
+    pub fn new(layout: &Layout, screen: &RECT) -> Self {
+        let window = make(&layout.centered_in(screen));
+        let letters = layout.scaled(LETTERS);
+        let search = Search::new(window, &layout.search(), letters);
+        Self { window, search }
     }
 
     /// Show the window with the keyboard, over the one `before` it, and hand
@@ -70,17 +55,24 @@ impl Window {
         // SAFETY: the window is this thread's own, and `picker` outlives its
         // use: it is taken back below, before this returns.
         unsafe {
-            SetWindowLongPtrW(self.0, GWLP_USERDATA, picker as *const Picker as isize);
+            SetWindowLongPtrW(self.window, GWLP_USERDATA, picker as *const Picker as isize);
             // Not with ShowWindow: its first call does as the program that
             // started Doorman asks, which can be to stay hidden.
-            SetWindowPos(self.0, null_mut(), 0, 0, 0, 0, SHOWN_WHERE_IT_IS);
+            SetWindowPos(self.window, null_mut(), 0, 0, 0, 0, SHOWN_WHERE_IT_IS);
             self.take_keyboard();
             drop(before);
             let mut message = MSG::default();
             while !is_over() && GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
+                // Ahead of the search field, which would take them.
+                let (what, how) = (message.wParam, message.lParam);
+                if message.message == WM_KEYDOWN && picker.handle(WM_KEYDOWN, what, how) {
+                    continue;
+                }
+                // Makes text of the keys, for the search field.
+                TranslateMessage(&message);
                 DispatchMessageW(&message);
             }
-            SetWindowLongPtrW(self.0, GWLP_USERDATA, 0);
+            SetWindowLongPtrW(self.window, GWLP_USERDATA, 0);
         }
     }
 
@@ -88,7 +80,7 @@ impl Window {
     /// on top all the same, and a click gives it the keyboard.
     pub fn take_keyboard(&self) {
         // SAFETY: takes any window.
-        unsafe { SetForegroundWindow(self.0) };
+        unsafe { SetForegroundWindow(self.window) };
         front::keep();
     }
 
@@ -96,49 +88,71 @@ impl Window {
     /// is telling now.
     pub fn take_keyboard_next(&self) {
         // SAFETY: a message that carries nothing.
-        unsafe { PostMessageW(self.0, TAKE_KEYBOARD, 0, 0) };
+        unsafe { PostMessageW(self.window, TAKE_KEYBOARD, 0, 0) };
     }
 
     /// Have `run` look again whether it is over. Some messages do not end
     /// its wait for the next one.
     pub fn wake(&self) {
         // SAFETY: a message that carries nothing.
-        unsafe { PostMessageW(self.0, WM_NULL, 0, 0) };
+        unsafe { PostMessageW(self.window, WM_NULL, 0, 0) };
+    }
+
+    /// Make it as big as `layout`, its top left corner where it is.
+    pub fn fit(&self, layout: &Layout) {
+        let (width, height) = (layout.width(), layout.height());
+        // SAFETY: takes numbers.
+        unsafe { SetWindowPos(self.window, null_mut(), 0, 0, width, height, WHERE_IT_IS) };
     }
 
     /// Have all of it drawn again.
     pub fn redraw(&self) {
         // SAFETY: no area stands for all of it.
-        unsafe { InvalidateRect(self.0, null(), 0) };
+        unsafe { InvalidateRect(self.window, null(), 0) };
     }
 
-    /// Draw what is due with `draw`, away from the screen first, so that
-    /// nothing flickers.
+    /// Draw all of it with `draw`, which gets something to draw on and how much
+    /// of it.
     pub fn paint(&self, draw: impl Fn(HDC, &RECT)) {
-        let (mut due, mut area) = (PAINTSTRUCT::default(), RECT::default());
-        // SAFETY: what is made here is freed here, and nothing else draws on
-        // it.
-        unsafe {
-            let screen = BeginPaint(self.0, &mut due);
-            GetClientRect(self.0, &mut area);
-            let aside = CreateCompatibleDC(screen);
-            let bitmap = CreateCompatibleBitmap(screen, area.right, area.bottom);
-            let before = SelectObject(aside, bitmap);
-            draw(aside, &area);
-            BitBlt(screen, 0, 0, area.right, area.bottom, aside, 0, 0, SRCCOPY);
-            SelectObject(aside, before);
-            DeleteObject(bitmap);
-            DeleteDC(aside);
-            EndPaint(self.0, &due);
-        }
+        at_once::paint(self.window, draw);
     }
 }
 
+/// Before the search field, which draws with a font of its own.
 impl Drop for Window {
     fn drop(&mut self) {
         // SAFETY: made in `new`, by this same thread.
-        unsafe { DestroyWindow(self.0) };
+        unsafe { DestroyWindow(self.window) };
     }
+}
+
+/// A window over `area` of the screen.
+fn make(area: &RECT) -> HWND {
+    register_class();
+    let (class, title) = (wide(CLASS), wide("Doorman"));
+    let (width, height) = (area.right - area.left, area.bottom - area.top);
+    let (none, style) = (null_mut(), WS_EX_TOPMOST | WS_EX_TOOLWINDOW);
+    // SAFETY: both texts end in a zero and outlive the call.
+    let window = unsafe {
+        CreateWindowExW(
+            style,
+            class.as_ptr(),
+            title.as_ptr(),
+            // The search field draws itself.
+            WS_POPUP | WS_CLIPCHILDREN,
+            area.left,
+            area.top,
+            width,
+            height,
+            none,
+            none,
+            none,
+            null(),
+        )
+    };
+    assert!(!window.is_null(), "Windows made no window");
+    round_corners(window);
+    window
 }
 
 fn register_class() {

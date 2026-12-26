@@ -10,15 +10,16 @@ Done: finding Chrome, Brave, Edge, Vivaldi and Chromium with their
 profiles, and the command that opens a link in each, tested in CI and
 tried on Windows 11 with all five installed.
 Running `doorman <link>` on Windows opens the link by rule or shows a
-picker with the rows, to move through with the arrows and open with Return
-or a click. One Doorman takes all links, in turn. Opened without a link,
-it registers as a browser and opens the page of Settings that makes it the
-default one. An installer does that too, for the current user.
+picker with the rows, to search, to move through with the arrows or the
+wheel, and to open with Return, Ctrl and a digit, or a click. One Doorman
+takes all links, in turn. Opened without a link, it registers as a browser
+and opens the page of Settings that makes it the default one. An installer
+does that too, for the current user.
 
 Left to do:
 
 - [The rest of the picker](https://github.com/joaquinromera/doorman/issues/114):
-  search, shortcuts, scrolling, pictures and reordering.
+  pictures, reordering, dark mode and screen readers.
 - Signing the installer, which Windows warns about.
 - Browsers installed from the Microsoft Store.
 

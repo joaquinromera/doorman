@@ -1,15 +1,16 @@
-//! Drawing the picker: the link being opened, then the rows in view, in the
+//! Drawing the picker, but for the search field, which draws itself: the link
+//! being opened, then the rows in view with the keys that open them, in the
 //! colors Windows is set to, contrast themes included.
 
-use super::{fonts::Fonts, layout::Layout, view::View, wide};
-use doorman::{choice::Choice, chromium::BROWSERS};
+use super::{fonts::Fonts, layout::Layout, rows::Rows, wide};
+use doorman::{choice::Choice, no_rows, row_digits};
 use windows_sys::Win32::{
     Foundation::RECT,
     Graphics::Gdi::{
-        COLOR_GRAYTEXT, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT, COLOR_WINDOW, COLOR_WINDOWTEXT,
-        DRAW_TEXT_FORMAT, DT_END_ELLIPSIS, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK,
-        DrawTextW, FillRect, GetSysColor, GetSysColorBrush, HDC, HFONT, SYS_COLOR_INDEX,
-        SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
+        COLOR_3DLIGHT, COLOR_GRAYTEXT, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT, COLOR_WINDOW,
+        COLOR_WINDOWTEXT, DRAW_TEXT_FORMAT, DT_END_ELLIPSIS, DT_NOPREFIX, DT_RIGHT, DT_SINGLELINE,
+        DT_VCENTER, DT_WORDBREAK, DrawTextW, FillRect, GetSysColor, GetSysColorBrush, HDC, HFONT,
+        SYS_COLOR_INDEX, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
     },
 };
 
@@ -21,8 +22,7 @@ const ONE_LINE: DRAW_TEXT_FORMAT = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS 
 /// What the picker shows.
 pub struct Scene<'a> {
     pub url: &'a str,
-    pub choices: &'a [Choice],
-    pub view: View,
+    pub rows: &'a Rows<'a>,
     pub layout: &'a Layout,
     pub fonts: &'a Fonts,
 }
@@ -36,33 +36,45 @@ impl Scene<'_> {
         let link: String = self.url.chars().take(MOST_OF_A_LINK).collect();
         let grey = Ink(self.fonts.small, COLOR_GRAYTEXT);
         write(canvas, &link, self.layout.link(), grey, ONE_LINE);
-        if self.choices.is_empty() {
+        fill(canvas, &self.layout.line(), COLOR_3DLIGHT);
+        if self.rows.view.rows() == 0 {
             return self.explain_no_rows(canvas);
         }
-        for (position, row) in self.view.in_view().enumerate() {
-            self.draw_row(canvas, position, row);
+        for (place, (position, choice)) in self.rows.in_view().enumerate() {
+            self.draw_row(canvas, self.layout.row(place as i32), position, choice);
+        }
+        if self.rows.view.scrolls() {
+            fill(canvas, &self.layout.thumb(&self.rows.view), COLOR_GRAYTEXT);
         }
     }
 
     fn explain_no_rows(&self, canvas: HDC) {
-        let names: Vec<_> = BROWSERS.iter().map(|browser| browser.name).collect();
-        let names = names.join(", ");
-        let why = format!("Doorman found none of the browsers it opens links with: {names}.");
+        let why = no_rows::explanation(self.rows.choices());
         let ink = Ink(self.fonts.title, COLOR_WINDOWTEXT);
         let place = self.layout.indented(self.layout.row(0));
         write(canvas, &why, place, ink, DT_WORDBREAK | DT_NOPREFIX);
     }
 
-    /// Draw the row `row` where the one at `position` in view goes.
-    fn draw_row(&self, canvas: HDC, position: usize, row: usize) {
-        let area = self.layout.row(position as i32);
+    /// Draw the row of `choice`, at `position` among all that match, on
+    /// `area`.
+    fn draw_row(&self, canvas: HDC, area: RECT, position: usize, choice: &Choice) {
         let mut colors = [COLOR_WINDOWTEXT, COLOR_GRAYTEXT];
-        if self.view.highlighted() == Some(row) {
+        if self.rows.view.highlighted() == Some(position) {
             fill(canvas, &area, COLOR_HIGHLIGHT);
             colors = [COLOR_HIGHLIGHTTEXT; 2];
         }
-        let area = self.layout.indented(area);
-        self.write_names(canvas, &self.choices[row], area, colors);
+        let (names, hint) = self.layout.names_and_hint(self.layout.indented(area));
+        self.write_names(canvas, choice, names, colors);
+        if let Some(digit) = row_digits::digit(position) {
+            let ink = Ink(self.fonts.small, colors[1]);
+            write(
+                canvas,
+                &format!("Ctrl+{digit}"),
+                hint,
+                ink,
+                ONE_LINE | DT_RIGHT,
+            );
+        }
     }
 
     /// The title of `choice` over its subtitle, or alone in the middle.

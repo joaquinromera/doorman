@@ -3,8 +3,13 @@ use super::{
     *,
 };
 use std::{iter, ptr::null_mut};
-use windows_sys::Win32::UI::WindowsAndMessaging::{
-    MSG, PM_REMOVE, PeekMessageW, WA_ACTIVE, WM_MOUSEMOVE, WM_NULL,
+use windows_sys::Win32::UI::{
+    Input::KeyboardAndMouse::{
+        GetKeyboardState, SetKeyboardState, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_RETURN, VK_UP,
+    },
+    WindowsAndMessaging::{
+        EN_KILLFOCUS, MSG, PM_REMOVE, PeekMessageW, WA_ACTIVE, WHEEL_DELTA, WM_MOUSEMOVE, WM_NULL,
+    },
 };
 
 /// Three rows, at 100% or whatever the screen has.
@@ -122,7 +127,7 @@ fn leaves_to_windows_what_it_does_not_know() {
 /// The middle of the row at `position` as a message packs it, or a point
 /// left of all of them.
 fn place(picker: &Picker, position: Option<i32>) -> LPARAM {
-    let row = picker.layout.row(position.unwrap_or(0));
+    let row = picker.layout.get().row(position.unwrap_or(0));
     let x = position.map_or(-5, |_| (row.left + row.right) / 2);
     let y = (row.top + row.bottom) / 2;
     ((y << 16) | (x & 0xFFFF)) as LPARAM
@@ -158,4 +163,45 @@ fn a_browser_that_takes_the_keyboard_does_not_cancel_but_gives_it_back() {
     assert_eq!(picker.answer.get(), None);
     assert!(queued().any(|message| message == TAKE_KEYBOARD));
     assert!(picker.handle(TAKE_KEYBOARD, 0, 0));
+}
+
+/// Have Windows tell this thread, and no other, that Ctrl is down or up.
+fn hold_control(down: bool) {
+    let mut keys = [0u8; 256];
+    // SAFETY: as many keys as Windows has.
+    unsafe {
+        GetKeyboardState(keys.as_mut_ptr());
+        keys[VK_CONTROL as usize] = if down { 0x80 } else { 0 };
+        SetKeyboardState(keys.as_ptr());
+    }
+}
+
+#[test]
+fn control_and_a_digit_open_a_row_that_is_there() {
+    let digit = |digit| answer_to(&rows(), &[key(digit)]);
+    assert_eq!(digit(0x33), None, "typed in the search");
+    hold_control(true);
+    let opened = [0x31, 0x33, 0x34].map(digit);
+    hold_control(false);
+    assert_eq!(opened, [Some(Some(0)), Some(Some(2)), None]);
+}
+
+#[test]
+fn the_wheel_moves_the_rows_under_the_pointer() {
+    let choices: Vec<_> = (0..40).map(|n| choice(&n.to_string(), "x")).collect();
+    let picker = Picker::new("https://x.y", &choices, &by_the_user);
+    let towards_the_user = -(WHEEL_DELTA as i32) * 2;
+    assert!(picker.handle(WM_MOUSEWHEEL, (towards_the_user << 16) as WPARAM, 0));
+    picker.handle(WM_LBUTTONDOWN, 0, place(&picker, Some(1)));
+    picker.handle(WM_LBUTTONUP, 0, place(&picker, Some(1)));
+    assert_eq!(picker.answer.get(), Some(Some(3)));
+}
+
+#[test]
+fn searches_when_the_text_changed_and_not_when_the_field_says_something_else() {
+    let choices = rows();
+    let picker = Picker::new("https://x.y", &choices, &by_the_user);
+    let told = |what: u32| picker.handle(WM_COMMAND, (what as WPARAM) << 16, 0);
+    assert!(told(EN_CHANGE));
+    assert!(!told(EN_KILLFOCUS));
 }
