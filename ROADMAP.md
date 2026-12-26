@@ -19,7 +19,7 @@ does that too, for the current user.
 Left to do:
 
 - [The rest of the picker](https://github.com/joaquinromera/doorman/issues/114):
-  dark mode and screen readers.
+  screen readers.
 - Signing the installer, which Windows warns about.
 - Browsers installed from the Microsoft Store.
 

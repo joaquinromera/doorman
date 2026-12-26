@@ -14,9 +14,9 @@ a row by its position and 0 opens the tenth. Escape opens nothing, and so
 does a click elsewhere on macOS. Drag a row by its handle to reorder; the
 order is remembered. At most ten rows show, and the rest scroll.
 
-macOS 26 or later, Linux with GTK 4.12 or later, or Windows 11, where the
-picker has no dark mode yet and screen readers cannot read it. What is left
-to do is in [ROADMAP.md](ROADMAP.md).
+macOS 26 or later, Linux with GTK 4.12 or later, or Windows 11, where
+screen readers cannot read the picker yet. What is left to do is in
+[ROADMAP.md](ROADMAP.md).
 
 ## What it finds
 
