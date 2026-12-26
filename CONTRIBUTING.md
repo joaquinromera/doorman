@@ -7,11 +7,9 @@ the issues.
 ## Build
 
 Build and install from source as the install pages say, on
-[macOS](docs/install-macos.md) or [Linux](docs/install-linux.md).
-On Windows, `cargo run -- https://example.com` shows a picker. Nothing
-installs it yet: put `target\release\doorman.exe` where it can stay and open
-it, which registers it as a browser and opens Settings to make it the
-default. `doorman --unregister` takes that back.
+[macOS](docs/install-macos.md), [Linux](docs/install-linux.md) or
+[Windows](docs/install-windows.md). There, `cargo run -- https://example.com`
+shows a picker without installing anything.
 
 ## Before a pull request
 
@@ -50,5 +48,5 @@ date, and set that version in `Cargo.toml` and `macos/Info.plist`.
 `Cargo.lock` records the version too: run `cargo update --workspace`,
 which changes that line alone, and commit it with the rest, or the release
 stops at its lock file check. Then push a `v` tag such as `v0.2.0`. The
-release takes its notes from that section, and carries the macOS app and a
-Linux build, as a `.deb` and as a tarball.
+release takes its notes from that section, and carries the macOS app, a
+Linux build, as a `.deb` and as a tarball, and the installer for Windows.

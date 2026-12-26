@@ -3,7 +3,7 @@
 A rule opens matching links without showing the panel. Write them in
 `rules.json`, in `~/Library/Application Support/Doorman/` on macOS and in
 `$XDG_CONFIG_HOME/doorman/` on Linux, which is `~/.config/doorman/` unless
-set. On Windows, which has no installer yet, it is `%APPDATA%\Doorman\`:
+set. On Windows it is `%APPDATA%\Doorman\`:
 
 ```json
 [

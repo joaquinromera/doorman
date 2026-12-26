@@ -4,6 +4,7 @@
 
 ### Added
 
+- Windows: a first version, with an installer.
 - Linux: a `.deb` package, for Ubuntu 24.04 or later and Debian 13.
 - macOS: a `.dmg` to install from, for Apple silicon and Intel, in place
   of the zip.

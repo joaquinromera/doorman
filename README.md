@@ -14,8 +14,9 @@ its position and 0 opens the tenth. Escape opens nothing, and so does a
 click elsewhere on macOS. Drag a row by its handle to reorder; the order is
 remembered. At most ten rows show, and the rest scroll.
 
-macOS 26 or later, or Linux with GTK 4.12 or later. Windows is being
-worked on; that and more are in [ROADMAP.md](ROADMAP.md).
+macOS 26 or later, Linux with GTK 4.12 or later, or Windows 11, where the
+picker still lacks some of this. What is left to do is in
+[ROADMAP.md](ROADMAP.md).
 
 ## What it finds
 
@@ -44,6 +45,7 @@ Where to write them, and every key, are in [docs/rules.md](docs/rules.md).
   permissions each feature needs.
 - [Linux](docs/install-linux.md): a `.deb`, a prebuilt x86_64 build, or from
   source.
+- [Windows](docs/install-windows.md): an installer, or from source.
 
 ## Contributing
 
