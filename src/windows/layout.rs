@@ -1,5 +1,7 @@
 //! Where things are in the picker, in pixels of a screen with some scale.
 
+mod in_a_row;
+
 use super::view::View;
 use windows_sys::Win32::Foundation::{POINT, RECT};
 
@@ -15,16 +17,10 @@ const LINK: i32 = 28;
 const GAP: i32 = 13;
 const ROWS: i32 = MARGIN + SEARCH + LINK + GAP;
 const ROW: i32 = 56;
-/// What a row keeps at its right for the keys that open it.
-const HINT: i32 = 48;
 /// How wide the mark is that says which of the rows are in view.
 const THUMB: i32 = 4;
 /// Between the edge of a row and its text.
 const INDENT: i32 = 12;
-/// Above and below the two lines of a row.
-const EDGE: i32 = 7;
-/// Where the upper line ends, from the top of its row.
-const UPPER_LINE: i32 = 31;
 
 #[derive(Clone, Copy)]
 pub struct Layout {
@@ -117,21 +113,6 @@ impl Layout {
         }
     }
 
-    /// The names in the `area` of a row's text, and right of them the keys
-    /// that open it.
-    pub fn names_and_hint(&self, area: RECT) -> (RECT, RECT) {
-        let middle = area.right - self.scaled(HINT);
-        let names = RECT {
-            right: middle - self.scaled(INDENT),
-            ..area
-        };
-        let hint = RECT {
-            left: middle,
-            ..area
-        };
-        (names, hint)
-    }
-
     /// The mark right of the rows that is to them as those in `view` are to
     /// all there are.
     pub fn thumb(&self, view: &View) -> RECT {
@@ -144,22 +125,6 @@ impl Layout {
             right: left + self.scaled(THUMB),
             bottom: at(view.in_view().end),
         }
-    }
-
-    /// The two lines of text in a row's `area`, the upper one taller.
-    pub fn lines(&self, area: RECT) -> (RECT, RECT) {
-        let (edge, middle) = (self.scaled(EDGE), area.top + self.scaled(UPPER_LINE));
-        let upper = RECT {
-            top: area.top + edge,
-            bottom: middle,
-            ..area
-        };
-        let lower = RECT {
-            top: middle,
-            bottom: area.bottom - edge,
-            ..area
-        };
-        (upper, lower)
     }
 
     /// The position of the row at `point`, if one is there.
