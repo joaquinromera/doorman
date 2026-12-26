@@ -4,8 +4,8 @@ use super::*;
 use crate::windows::testing::{
     in_time,
     on_screen::{
-        corner, is_highlighted, is_on_top_and_out_of_the_taskbar, painted_picker, picker_on_screen,
-        post, press, size, type_text,
+        colors_in, corner, is_highlighted, is_on_top_and_out_of_the_taskbar, painted_picker,
+        picker_on_screen, post, press, size, type_text,
     },
     one_at_a_time, wait_for,
 };
@@ -80,6 +80,37 @@ fn stays_up_when_a_browser_takes_the_keyboard() {
     });
     let picked = in_time(|| ask("https://x.y", &mut rows(), None, &|| true));
     assert_eq!(picked.map(|(row, _)| row), Some(1));
+    user.join().unwrap();
+}
+
+#[test]
+fn a_dark_one_is_dark_with_a_hint_to_read_while_nothing_is_typed() {
+    let _alone = one_at_a_time();
+    let dark = Colors::dark();
+    let user = thread::spawn(move || {
+        let window = painted_picker();
+        let dpi = crate::windows::screen::with_pointer().dpi;
+        let field = Layout::new(dpi, 3).search();
+        let shows = |color, other| {
+            let shown = || {
+                let colors = colors_in(window, field);
+                let only = colors.contains(&color) && !colors.contains(&other);
+                (only && colors.contains(&dark.background)).then_some(())
+            };
+            wait_for(shown).expect("not in the colors it should be in");
+        };
+        // The caret is of neither color.
+        shows(dark.faint, dark.text);
+        type_text(window, "o");
+        shows(dark.text, dark.faint);
+        type_text(window, "\u{8}");
+        shows(dark.faint, dark.text);
+        press(window, VK_ESCAPE);
+    });
+    let mut choices = rows();
+    let picker = Picker::in_colors(dark, "https://x.y", &mut choices, &by_the_user);
+    let is_over = || picker.answer.get().is_some();
+    in_time(|| picker.window.run(&picker, None, is_over));
     user.join().unwrap();
 }
 

@@ -1,11 +1,18 @@
 //! The search field: a text field of Windows' own, so typing, selecting and
 //! pasting go as in other programs.
 
-use super::{fonts, wide};
+use super::{
+    colors::{self, Colors},
+    fonts,
+    hint::{self, HINT},
+    wide,
+};
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::{
-    Foundation::{HWND, RECT},
-    Graphics::Gdi::{DeleteObject, FW_NORMAL, HFONT},
+    Foundation::{COLORREF, HWND, RECT},
+    Graphics::Gdi::{
+        DeleteObject, FW_NORMAL, HBRUSH, HDC, HFONT, InvalidateRect, SetBkColor, SetTextColor,
+    },
     UI::{
         Controls::{EM_SETCUEBANNER, EM_SETMARGINS},
         Input::KeyboardAndMouse::SetFocus,
@@ -15,9 +22,6 @@ use windows_sys::Win32::{
         },
     },
 };
-
-/// What it says while empty.
-const HINT: &str = "Open with…";
 
 /// Goes with the window it is in, which has to go first: it draws with the
 /// font.
@@ -72,6 +76,27 @@ impl Search {
     pub fn take_keys(&self) {
         // SAFETY: a window of this same thread.
         unsafe { SetFocus(self.field) };
+    }
+
+    /// Have the hint in a color to read on a dark field.
+    pub fn color_hint(&self, color: COLORREF) {
+        hint::color(self.field, color);
+    }
+
+    /// Have all of it drawn again.
+    pub fn redraw(&self) {
+        // SAFETY: no area stands for all of it.
+        unsafe { InvalidateRect(self.field, null(), 1) };
+    }
+
+    /// Set the colors it is about to draw with on `canvas`; what fills it.
+    pub fn color(canvas: HDC, colors: &Colors) -> HBRUSH {
+        // SAFETY: `canvas` is being drawn on.
+        unsafe {
+            SetTextColor(canvas, colors.text);
+            SetBkColor(canvas, colors.background);
+        }
+        colors::brush(canvas, colors.background)
     }
 
     pub fn text(&self) -> String {

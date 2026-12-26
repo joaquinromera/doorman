@@ -2,7 +2,8 @@
 //! what it is told goes to the picker.
 
 use super::{
-    at_once, frame, front, hold::Hold, layout::Layout, picker::Picker, search::Search, wide,
+    at_once, colors::Colors, frame, front, hold::Hold, layout::Layout, picker::Picker,
+    search::Search, wide,
 };
 use std::{
     ptr::{null, null_mut},
@@ -15,8 +16,9 @@ use windows_sys::Win32::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GWLP_USERDATA,
         GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, PostMessageW, RegisterClassW,
         SET_WINDOW_POS_FLAGS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
-        SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, TranslateMessage, WM_APP, WM_KEYDOWN,
-        WM_NULL, WNDCLASSW, WS_CLIPCHILDREN, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+        SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, TranslateMessage, WM_APP,
+        WM_CTLCOLOREDIT, WM_KEYDOWN, WM_NULL, WNDCLASSW, WS_CLIPCHILDREN, WS_EX_TOOLWINDOW,
+        WS_EX_TOPMOST, WS_POPUP,
     },
 };
 
@@ -46,6 +48,11 @@ impl Window {
         let letters = layout.scaled(LETTERS);
         let search = Search::new(window, &layout.search(), letters);
         Self { window, search }
+    }
+
+    #[cfg(test)]
+    pub fn handle(&self) -> HWND {
+        self.window
     }
 
     /// Show the window with the keyboard, over the one `before` it, and hand
@@ -107,6 +114,12 @@ impl Window {
     /// Hear of the pointer wherever it is, until what this gives is dropped.
     pub fn hold_pointer(&self) -> Hold {
         Hold::of(self.window)
+    }
+
+    /// Have what Windows itself draws of it go with the dark `colors`.
+    pub fn darken(&self, colors: &Colors) {
+        frame::darken(self.window);
+        self.search.color_hint(colors.faint);
     }
 
     /// Have all of it drawn again.
@@ -185,6 +198,9 @@ unsafe extern "system" fn told(
 ) -> LRESULT {
     // SAFETY: nothing, or the picker `run` was given, while it still runs.
     let picker = unsafe { (GetWindowLongPtrW(window, GWLP_USERDATA) as *const Picker).as_ref() };
+    if let (WM_CTLCOLOREDIT, Some(picker)) = (message, picker) {
+        return picker.color_search(wparam as HDC) as LRESULT;
+    }
     let handled = picker.is_some_and(|picker| picker.handle(message, wparam, lparam));
     if handled {
         return 0;

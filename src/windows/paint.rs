@@ -1,8 +1,8 @@
 //! Drawing the picker, but for the search field, which draws itself: the link
-//! being opened, then the rows in view with the keys that open them, in the
-//! colors Windows is set to, contrast themes included.
+//! being opened, then the rows in view with the keys that open them.
 
 use super::{
+    colors::{self, Colors},
     fonts::Fonts,
     layout::{Layout, Parts},
     pictures::Pictures,
@@ -11,12 +11,11 @@ use super::{
 };
 use doorman::{choice::Choice, no_rows, row_digits};
 use windows_sys::Win32::{
-    Foundation::RECT,
+    Foundation::{COLORREF, RECT},
     Graphics::Gdi::{
-        COLOR_3DLIGHT, COLOR_GRAYTEXT, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT, COLOR_WINDOW,
-        COLOR_WINDOWTEXT, DRAW_TEXT_FORMAT, DT_END_ELLIPSIS, DT_NOPREFIX, DT_RIGHT, DT_SINGLELINE,
-        DT_VCENTER, DT_WORDBREAK, DrawTextW, FillRect, GetSysColor, GetSysColorBrush, HDC, HFONT,
-        SYS_COLOR_INDEX, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
+        DRAW_TEXT_FORMAT, DT_END_ELLIPSIS, DT_NOPREFIX, DT_RIGHT, DT_SINGLELINE, DT_VCENTER,
+        DT_WORDBREAK, DrawTextW, FillRect, HDC, HFONT, SelectObject, SetBkMode, SetTextColor,
+        TRANSPARENT,
     },
 };
 
@@ -31,19 +30,20 @@ pub struct Scene<'a> {
     pub rows: &'a Rows<'a>,
     pub layout: &'a Layout,
     pub fonts: &'a Fonts,
+    pub colors: &'a Colors,
     pub pictures: &'a Pictures,
 }
 
 impl Scene<'_> {
     /// Draw all of it on `canvas`, over `area`, the whole window.
     pub fn draw(&self, canvas: HDC, area: &RECT) {
-        fill(canvas, area, COLOR_WINDOW);
+        fill(canvas, area, self.colors.background);
         // SAFETY: `canvas` is being drawn on, as in all of this file.
         unsafe { SetBkMode(canvas, TRANSPARENT as i32) };
         let link: String = self.url.chars().take(MOST_OF_A_LINK).collect();
-        let grey = Ink(self.fonts.small, COLOR_GRAYTEXT);
+        let grey = Ink(self.fonts.small, self.colors.faint);
         write(canvas, &link, self.layout.link(), grey, ONE_LINE);
-        fill(canvas, &self.layout.line(), COLOR_3DLIGHT);
+        fill(canvas, &self.layout.line(), self.colors.line);
         if self.rows.view.rows() == 0 {
             return self.explain_no_rows(canvas);
         }
@@ -51,13 +51,17 @@ impl Scene<'_> {
             self.draw_row(canvas, self.layout.row(place as i32), position, choice);
         }
         if self.rows.view.scrolls() {
-            fill(canvas, &self.layout.thumb(&self.rows.view), COLOR_GRAYTEXT);
+            fill(
+                canvas,
+                &self.layout.thumb(&self.rows.view),
+                self.colors.faint,
+            );
         }
     }
 
     fn explain_no_rows(&self, canvas: HDC) {
         let why = no_rows::explanation(self.rows.choices());
-        let ink = Ink(self.fonts.title, COLOR_WINDOWTEXT);
+        let ink = Ink(self.fonts.title, self.colors.text);
         let place = self.layout.indented(self.layout.row(0));
         write(canvas, &why, place, ink, DT_WORDBREAK | DT_NOPREFIX);
     }
@@ -65,10 +69,10 @@ impl Scene<'_> {
     /// Draw the row of `choice`, at `position` among all that match, on
     /// `area`.
     fn draw_row(&self, canvas: HDC, area: RECT, position: usize, choice: &Choice) {
-        let mut colors = [COLOR_WINDOWTEXT, COLOR_GRAYTEXT];
+        let mut colors = [self.colors.text, self.colors.faint];
         if self.rows.view.highlighted() == Some(position) {
-            fill(canvas, &area, COLOR_HIGHLIGHT);
-            colors = [COLOR_HIGHLIGHTTEXT; 2];
+            fill(canvas, &area, self.colors.highlight);
+            colors = [self.colors.highlighted; 2];
         }
         let Parts {
             picture,
@@ -98,7 +102,7 @@ impl Scene<'_> {
         canvas: HDC,
         choice: &Choice,
         area: RECT,
-        [title, subtitle]: [SYS_COLOR_INDEX; 2],
+        [title, subtitle]: [COLORREF; 2],
     ) {
         let title = Ink(self.fonts.title, title);
         if choice.subtitle().is_empty() {
@@ -113,11 +117,11 @@ impl Scene<'_> {
 
 /// The font and the color of a text.
 #[derive(Clone, Copy)]
-struct Ink(HFONT, SYS_COLOR_INDEX);
+struct Ink(HFONT, COLORREF);
 
-fn fill(canvas: HDC, area: &RECT, color: SYS_COLOR_INDEX) {
-    // SAFETY: the brush belongs to Windows and is not to be freed.
-    unsafe { FillRect(canvas, area, GetSysColorBrush(color)) };
+fn fill(canvas: HDC, area: &RECT, color: COLORREF) {
+    // SAFETY: as in all of this file.
+    unsafe { FillRect(canvas, area, colors::brush(canvas, color)) };
 }
 
 fn write(canvas: HDC, text: &str, mut area: RECT, Ink(font, color): Ink, how: DRAW_TEXT_FORMAT) {
@@ -125,7 +129,7 @@ fn write(canvas: HDC, text: &str, mut area: RECT, Ink(font, color): Ink, how: DR
     // SAFETY: `text` ends in a zero, which -1 says, and outlives the call.
     unsafe {
         SelectObject(canvas, font);
-        SetTextColor(canvas, GetSysColor(color));
+        SetTextColor(canvas, color);
         DrawTextW(canvas, text.as_ptr(), -1, &mut area, how);
     }
 }

@@ -51,6 +51,9 @@ impl Picker<'_> {
         self.layout.set(self.layout.get().with_rows(shown));
         self.window.fit(&self.layout.get());
         self.window.redraw();
+        // Windows draws what is typed over the hint, and its own hint once
+        // all is erased.
+        self.window.search.redraw();
     }
 
     /// Take the row at `point` by its handle, or start a click on it.
