@@ -3,6 +3,7 @@
 
 mod app;
 mod arrival;
+mod at_once;
 mod default_browser;
 mod errand;
 mod file_link;
@@ -10,14 +11,18 @@ mod first;
 mod fonts;
 mod front;
 mod hand_over;
+mod keys;
 mod layout;
 mod mailbox;
 mod message;
 mod paint;
 mod picker;
+mod pointer;
 mod registration;
 mod registry;
+mod rows;
 mod screen;
+mod search;
 mod shell;
 #[cfg(test)]
 mod testing;

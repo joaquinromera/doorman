@@ -6,10 +6,11 @@ use std::{iter, process, ptr::null_mut};
 use windows_sys::Win32::{
     Foundation::{HWND, RECT, WPARAM},
     Graphics::Gdi::{COLOR_HIGHLIGHT, GetDC, GetPixel, GetSysColor, ReleaseDC},
+    UI::Input::KeyboardAndMouse::VIRTUAL_KEY,
     UI::WindowsAndMessaging::{
-        FindWindowExW, FindWindowW, GWL_EXSTYLE, GetForegroundWindow, GetWindowLongW,
-        GetWindowRect, GetWindowThreadProcessId, IsWindow, IsWindowVisible, PostMessageW, WM_CLOSE,
-        WS_EX_TOPMOST,
+        FindWindowExW, FindWindowW, GWL_EXSTYLE, GetClientRect, GetForegroundWindow,
+        GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, IsWindow, IsWindowVisible,
+        PostMessageW, WM_CHAR, WM_CLOSE, WM_KEYDOWN, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
     },
 };
 
@@ -29,6 +30,12 @@ fn pickers() -> impl Iterator<Item = HWND> {
         unsafe { GetWindowThreadProcessId(window, &mut owner) };
         owner == process::id()
     })
+}
+
+pub fn is_on_top_and_out_of_the_taskbar(window: HWND) -> bool {
+    // SAFETY: takes any window.
+    let style = unsafe { GetWindowLongW(window, GWL_EXSTYLE) } as u32;
+    style & WS_EX_TOPMOST != 0 && style & WS_EX_TOOLWINDOW != 0
 }
 
 pub fn picker_on_screen() -> Option<HWND> {
@@ -62,6 +69,43 @@ pub fn painted_picker() -> HWND {
 pub fn post(window: HWND, message: u32, wparam: u32) {
     // SAFETY: a message that carries at most a number.
     unsafe { PostMessageW(window, message, wparam as WPARAM, 0) };
+}
+
+/// The search field of the picker `window`, which gets the user's keys.
+fn search_field(window: HWND) -> HWND {
+    let class = wide("EDIT");
+    // SAFETY: `class` ends in a zero and outlives the call.
+    let field = unsafe { FindWindowExW(window, null_mut(), class.as_ptr(), std::ptr::null()) };
+    assert!(!field.is_null(), "no search field");
+    field
+}
+
+/// Type `text` in the picker `window`.
+pub fn type_text(window: HWND, text: &str) {
+    let field = search_field(window);
+    text.encode_utf16()
+        .for_each(|unit| post(field, WM_CHAR, unit.into()));
+}
+
+/// Press `key`, one that is not text, in the picker `window`.
+pub fn press(window: HWND, key: VIRTUAL_KEY) {
+    post(search_field(window), WM_KEYDOWN, key.into());
+}
+
+/// Where the top left corner of `window` is.
+pub fn corner(window: HWND) -> (i32, i32) {
+    let mut place = RECT::default();
+    // SAFETY: a rectangle to write to.
+    unsafe { GetWindowRect(window, &mut place) };
+    (place.left, place.top)
+}
+
+/// How wide and tall `window` is within its frame, if it has one.
+pub fn size(window: HWND) -> (i32, i32) {
+    let mut area = RECT::default();
+    // SAFETY: a rectangle to write to.
+    unsafe { GetClientRect(window, &mut area) };
+    (area.right, area.bottom)
 }
 
 /// Close the message box once it shows `text` and a sign, where it is seen.

@@ -1,13 +1,24 @@
 //! Where things are in the picker, in pixels of a screen with some scale.
 
+use super::view::View;
 use windows_sys::Win32::Foundation::{POINT, RECT};
 
 // In pixels of a screen at 100%, which has 96 to the inch.
 const UNSCALED_DPI: i32 = 96;
 const WIDTH: i32 = 600;
 const MARGIN: i32 = 12;
-const LINK: i32 = 32;
+const SEARCH: i32 = 40;
+/// The text in the search field, in the middle of that.
+const SEARCH_TEXT: i32 = 28;
+const LINK: i32 = 28;
+/// Between the link and the rows, with a line in the middle.
+const GAP: i32 = 13;
+const ROWS: i32 = MARGIN + SEARCH + LINK + GAP;
 const ROW: i32 = 56;
+/// What a row keeps at its right for the keys that open it.
+const HINT: i32 = 48;
+/// How wide the mark is that says which of the rows are in view.
+const THUMB: i32 = 4;
 /// Between the edge of a row and its text.
 const INDENT: i32 = 12;
 /// Above and below the two lines of a row.
@@ -32,6 +43,11 @@ impl Layout {
         }
     }
 
+    /// The same with room for other rows.
+    pub fn with_rows(self, rows_shown: usize) -> Self {
+        Self::new(self.dpi as u32, rows_shown)
+    }
+
     /// How many rows fit in `height` pixels, along with the rest.
     pub fn rows_fitting(dpi: u32, height: i32) -> usize {
         let one = Self::new(dpi, 1);
@@ -44,13 +60,17 @@ impl Layout {
         pixels * self.dpi / UNSCALED_DPI
     }
 
+    pub fn width(&self) -> i32 {
+        self.scaled(WIDTH)
+    }
+
     pub fn height(&self) -> i32 {
         self.row(self.places - 1).bottom + self.scaled(MARGIN)
     }
 
     /// The window, in the middle of `area`.
     pub fn centered_in(&self, area: &RECT) -> RECT {
-        let (width, height) = (self.scaled(WIDTH), self.height());
+        let (width, height) = (self.width(), self.height());
         let left = area.left + (area.right - area.left - width) / 2;
         let top = area.top + (area.bottom - area.top - height) / 2;
         RECT {
@@ -61,14 +81,25 @@ impl Layout {
         }
     }
 
-    /// The link being opened, above the rows.
+    /// What is typed to search, at the top.
+    pub fn search(&self) -> RECT {
+        let above = (SEARCH - SEARCH_TEXT) / 2;
+        self.indented(self.across(MARGIN + above, SEARCH_TEXT))
+    }
+
+    /// The link being opened, under the search.
     pub fn link(&self) -> RECT {
-        self.indented(self.across(MARGIN, LINK))
+        self.indented(self.across(MARGIN + SEARCH, LINK))
+    }
+
+    /// The line between the link and the rows.
+    pub fn line(&self) -> RECT {
+        self.across(ROWS - GAP / 2 - 1, 1)
     }
 
     /// The row at `position` in view, from its left to its right edge.
     pub fn row(&self, position: i32) -> RECT {
-        let first = self.across(MARGIN + LINK, ROW);
+        let first = self.across(ROWS, ROW);
         let down = position * self.scaled(ROW);
         RECT {
             top: first.top + down,
@@ -83,6 +114,35 @@ impl Layout {
             left: area.left + self.scaled(INDENT),
             right: area.right - self.scaled(INDENT),
             ..area
+        }
+    }
+
+    /// The names in the `area` of a row's text, and right of them the keys
+    /// that open it.
+    pub fn names_and_hint(&self, area: RECT) -> (RECT, RECT) {
+        let middle = area.right - self.scaled(HINT);
+        let names = RECT {
+            right: middle - self.scaled(INDENT),
+            ..area
+        };
+        let hint = RECT {
+            left: middle,
+            ..area
+        };
+        (names, hint)
+    }
+
+    /// The mark right of the rows that is to them as those in `view` are to
+    /// all there are.
+    pub fn thumb(&self, view: &View) -> RECT {
+        let (top, bottom) = (self.row(0).top, self.row(self.places - 1).bottom);
+        let at = |row: usize| top + (bottom - top) * row as i32 / view.rows() as i32;
+        let left = self.scaled(WIDTH - (MARGIN + THUMB) / 2);
+        RECT {
+            left,
+            top: at(view.in_view().start),
+            right: left + self.scaled(THUMB),
+            bottom: at(view.in_view().end),
         }
     }
 
@@ -124,66 +184,4 @@ impl Layout {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn sides(area: RECT) -> [i32; 4] {
-        [area.left, area.top, area.right, area.bottom]
-    }
-
-    #[test]
-    fn puts_the_rows_under_the_link_and_grows_with_the_scale() {
-        let plain = Layout::new(96, 3);
-        assert_eq!(sides(plain.link()), [24, 12, 576, 44]);
-        assert_eq!(sides(plain.row(0)), [12, 44, 588, 100]);
-        assert_eq!(sides(plain.row(2)), [12, 156, 588, 212]);
-        assert_eq!(plain.height(), 224);
-        let half_as_big_again = Layout::new(144, 3);
-        assert_eq!(sides(half_as_big_again.row(2)), [18, 234, 882, 318]);
-        assert_eq!(half_as_big_again.height(), 336);
-    }
-
-    #[test]
-    fn puts_two_lines_in_a_row_one_right_under_the_other() {
-        let layout = Layout::new(144, 3);
-        let (upper, lower) = layout.lines(layout.row(1));
-        assert_eq!(sides(upper), [18, 160, 882, 196]);
-        assert_eq!(sides(lower), [18, 196, 882, 224]);
-    }
-
-    #[test]
-    fn keeps_a_place_for_what_is_said_without_rows() {
-        assert_eq!(Layout::new(96, 0).height(), Layout::new(96, 1).height());
-    }
-
-    #[test]
-    fn finds_as_many_rows_as_fit() {
-        let height = Layout::new(144, 4).height();
-        assert_eq!(Layout::rows_fitting(144, height), 4);
-        assert_eq!(Layout::rows_fitting(144, height - 1), 3);
-        assert_eq!(Layout::rows_fitting(144, 10), 0);
-    }
-
-    #[test]
-    fn is_in_the_middle_of_a_screen_wherever_that_is() {
-        let screen = RECT {
-            left: -1000,
-            top: 100,
-            right: 0,
-            bottom: 1100,
-        };
-        let window = Layout::new(96, 3).centered_in(&screen);
-        assert_eq!(sides(window), [-800, 488, -200, 712]);
-    }
-
-    #[test]
-    fn tells_the_row_at_a_point() {
-        let layout = Layout::new(96, 3);
-        let row_at = |x, y| layout.row_at(POINT { x, y });
-        assert_eq!([row_at(12, 44), row_at(587, 99)], [Some(0); 2]);
-        assert_eq!(row_at(300, 100), Some(1));
-        assert_eq!(row_at(300, 211), Some(2));
-        let beside = [(11, 60), (588, 60), (300, 43), (300, 212)];
-        assert_eq!(beside.map(|(x, y)| row_at(x, y)), [None; 4]);
-    }
-}
+mod tests;

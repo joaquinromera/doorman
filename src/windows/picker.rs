@@ -1,23 +1,27 @@
-//! The picker for one link: arrows to move, Return or a click to open,
-//! Escape or another window to cancel.
+//! The picker for one link: type to filter, arrows or the wheel to move,
+//! Return, Ctrl and a digit or a click to open, Escape or another window to
+//! cancel.
+
+mod input;
 
 use super::{
     fonts::Fonts,
     layout::Layout,
     paint::Scene,
+    pointer::Pointer,
+    rows::Rows,
     screen,
-    view::View,
     window::{TAKE_KEYBOARD, Window},
 };
 use doorman::{choice::Choice, timing};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use windows_sys::Win32::{
-    Foundation::{LPARAM, POINT, WPARAM},
+    Foundation::{LPARAM, WPARAM},
     UI::{
-        Input::KeyboardAndMouse::{VIRTUAL_KEY, VK_DOWN, VK_ESCAPE, VK_RETURN, VK_UP},
+        Input::KeyboardAndMouse::VIRTUAL_KEY,
         WindowsAndMessaging::{
-            WA_INACTIVE, WM_ACTIVATE, WM_CLOSE, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDOWN,
-            WM_LBUTTONUP, WM_PAINT,
+            EN_CHANGE, WA_INACTIVE, WM_ACTIVATE, WM_CLOSE, WM_COMMAND, WM_ERASEBKGND, WM_KEYDOWN,
+            WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEWHEEL, WM_PAINT, WM_SETFOCUS,
         },
     },
 };
@@ -27,19 +31,17 @@ const HELD_ON: LPARAM = 1 << 30;
 
 pub struct Picker<'a> {
     url: &'a str,
-    choices: &'a [Choice],
     /// Whether the window now in front is a browser's, there for an earlier
     /// link.
     browser_came: &'a dyn Fn() -> bool,
     window: Window,
-    layout: Layout,
+    layout: Cell<Layout>,
     fonts: Fonts,
-    view: Cell<View>,
+    rows: RefCell<Rows<'a>>,
+    pointer: Pointer,
     /// Whether it was painted, so that the user has seen it.
     seen: Cell<bool>,
-    /// The row a click started on.
-    pressed: Cell<Option<usize>>,
-    /// Once it is over, the row picked, if any was.
+    /// Once it is over, the choice picked, if any was.
     answer: Cell<Option<Option<usize>>>,
 }
 
@@ -66,18 +68,17 @@ impl<'a> Picker<'a> {
     fn new(url: &'a str, choices: &'a [Choice], browser_came: &'a dyn Fn() -> bool) -> Self {
         let screen = screen::with_pointer();
         let height = screen.area.bottom - screen.area.top;
-        let view = View::new(choices.len(), Layout::rows_fitting(screen.dpi, height));
-        let layout = Layout::new(screen.dpi, view.shown());
+        let rows = Rows::new(choices, Layout::rows_fitting(screen.dpi, height));
+        let layout = Layout::new(screen.dpi, rows.view.shown());
         Self {
             url,
-            choices,
             browser_came,
-            window: Window::new(&layout.centered_in(&screen.area)),
-            layout,
+            window: Window::new(&layout, &screen.area),
+            layout: Cell::new(layout),
             fonts: Fonts::new(&layout),
-            view: Cell::new(view),
+            rows: RefCell::new(rows),
+            pointer: Pointer::default(),
             seen: Cell::default(),
-            pressed: Cell::default(),
             answer: Cell::default(),
         }
     }
@@ -86,8 +87,12 @@ impl<'a> Picker<'a> {
     pub fn handle(&self, message: u32, wparam: WPARAM, lparam: LPARAM) -> bool {
         match message {
             WM_KEYDOWN => return self.press(wparam as VIRTUAL_KEY, lparam & HELD_ON != 0),
-            WM_LBUTTONDOWN => self.pressed.set(self.row_under(lparam)),
-            WM_LBUTTONUP => self.release(self.row_under(lparam)),
+            WM_LBUTTONDOWN => self.pointer.press(self.choice_under(lparam)),
+            // A click opens the row it both started and ended on.
+            WM_LBUTTONUP => self.pick(self.pointer.release(self.choice_under(lparam))),
+            WM_MOUSEWHEEL => self.scroll(self.pointer.turn_wheel(wparam)),
+            WM_COMMAND if (wparam >> 16) as u32 == EN_CHANGE => self.show_matching_rows(),
+            WM_SETFOCUS => self.window.search.take_keys(),
             WM_PAINT => self.paint(),
             // All of it is painted at once, so nothing needs clearing before.
             WM_ERASEBKGND => (),
@@ -97,45 +102,6 @@ impl<'a> Picker<'a> {
             _ => return false,
         }
         true
-    }
-
-    fn press(&self, key: VIRTUAL_KEY, held_on: bool) -> bool {
-        match key {
-            // Still down from what opened the link, or closed a message.
-            VK_RETURN | VK_ESCAPE if held_on => (),
-            VK_UP => self.show(self.view.get().up()),
-            VK_DOWN => self.show(self.view.get().down()),
-            VK_RETURN => self.pick(self.view.get().highlighted()),
-            VK_ESCAPE => self.finish(None),
-            _ => return false,
-        }
-        true
-    }
-
-    /// A click opens the row it both started and ended on.
-    fn release(&self, row: Option<usize>) {
-        if self.pressed.take() == row {
-            self.pick(row);
-        }
-    }
-
-    /// The row under the pointer, whose place in the window a message packs
-    /// into `lparam`.
-    fn row_under(&self, lparam: LPARAM) -> Option<usize> {
-        let [x, y] = [lparam, lparam >> 16].map(|packed| i32::from(packed as i16));
-        let position = self.layout.row_at(POINT { x, y })?;
-        self.view.get().row_at(position)
-    }
-
-    fn show(&self, view: View) {
-        self.view.set(view);
-        self.window.redraw();
-    }
-
-    fn pick(&self, row: Option<usize>) {
-        if row.is_some() {
-            self.finish(row);
-        }
     }
 
     /// Another window was chosen, which cancels. Not before this one
@@ -163,19 +129,22 @@ impl<'a> Picker<'a> {
     }
 
     fn paint(&self) {
-        let scene = Scene {
-            url: self.url,
-            choices: self.choices,
-            view: self.view.get(),
-            layout: &self.layout,
-            fonts: &self.fonts,
-        };
-        self.window.paint(|canvas, area| scene.draw(canvas, area));
+        self.draw();
         timing::mark("panel painted");
         if !self.seen.replace(true) {
             // Again, in case it was taken meanwhile.
             self.window.take_keyboard();
         }
+    }
+
+    fn draw(&self) {
+        let scene = Scene {
+            url: self.url,
+            rows: &self.rows.borrow(),
+            layout: &self.layout.get(),
+            fonts: &self.fonts,
+        };
+        self.window.paint(|canvas, area| scene.draw(canvas, area));
     }
 }
 

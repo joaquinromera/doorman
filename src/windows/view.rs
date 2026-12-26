@@ -55,6 +55,25 @@ impl View {
         self.highlight(self.highlighted + 1)
     }
 
+    /// The same `rows` further down, or up if negative, as far as there are
+    /// any. The highlight stays on its row, in view or not.
+    pub fn scrolled(self, rows: i32) -> Self {
+        let first = self.first.saturating_add_signed(rows as isize);
+        Self {
+            first: first.min(self.rows - self.shown),
+            ..self
+        }
+    }
+
+    /// Whether there are rows out of view.
+    pub fn scrolls(&self) -> bool {
+        self.shown < self.rows
+    }
+
+    pub fn rows(&self) -> usize {
+        self.rows
+    }
+
     /// Highlight `row`, or the last one if it is past that, and bring it in
     /// view.
     fn highlight(self, row: usize) -> Self {
@@ -109,6 +128,20 @@ mod tests {
         assert_eq!(last.row_at(2), Some(4));
         assert_eq!(times(2, last, View::up).in_view(), 2..5);
         assert_eq!(times(3, last, View::up).in_view(), 1..4);
+    }
+
+    #[test]
+    fn scrolls_as_far_as_there_are_rows_and_back_to_the_highlighted_one() {
+        let view = View::new(5, 3);
+        assert_eq!(view.scrolled(1).in_view(), 1..4);
+        assert_eq!(view.scrolled(9).in_view(), 2..5);
+        assert_eq!(view.scrolled(9).scrolled(-1).in_view(), 1..4);
+        assert_eq!(view.scrolled(-1).in_view(), 0..3);
+        let away = view.scrolled(2);
+        assert_eq!(away.highlighted(), Some(0));
+        assert_eq!(away.down().in_view(), 1..4);
+        assert_eq!(View::new(2, 3).scrolled(1).in_view(), 0..2);
+        assert!(view.scrolls() && !View::new(3, 3).scrolls());
     }
 
     #[test]
