@@ -1,7 +1,7 @@
 //! The bare window of a picker: no title bar, over the other windows, and
 //! what it is told goes to the picker.
 
-use super::{at_once, front, layout::Layout, picker::Picker, search::Search, wide};
+use super::{at_once, front, hold::Hold, layout::Layout, picker::Picker, search::Search, wide};
 use std::{
     ptr::{null, null_mut},
     sync::Once,
@@ -103,6 +103,11 @@ impl Window {
         let (width, height) = (layout.width(), layout.height());
         // SAFETY: takes numbers.
         unsafe { SetWindowPos(self.window, null_mut(), 0, 0, width, height, WHERE_IT_IS) };
+    }
+
+    /// Hear of the pointer wherever it is, until what this gives is dropped.
+    pub fn hold_pointer(&self) -> Hold {
+        Hold::of(self.window)
     }
 
     /// Have all of it drawn again.

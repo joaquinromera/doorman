@@ -2,6 +2,8 @@
 
 mod in_a_row;
 
+pub use in_a_row::Parts;
+
 use super::view::View;
 use windows_sys::Win32::Foundation::{POINT, RECT};
 
@@ -134,6 +136,22 @@ impl Layout {
         };
         let position = (0..self.places).find(|&position| holds(self.row(position)))?;
         Some(position as usize)
+    }
+
+    /// The position of the row level with `y`, or nearest to that, wherever
+    /// the pointer is left or right.
+    pub fn nearest_to(&self, y: i32) -> usize {
+        self.rows_down(y).clamp(0, self.places - 1) as usize
+    }
+
+    /// 1 if `y` is below all of the rows, -1 if above them, 0 if neither.
+    pub fn beyond_the_rows(&self, y: i32) -> isize {
+        (self.rows_down(y) - self.nearest_to(y) as i32).signum() as isize
+    }
+
+    /// How many rows under the first one `y` is.
+    fn rows_down(&self, y: i32) -> i32 {
+        (y - self.row(0).top).div_euclid(self.scaled(ROW))
     }
 
     /// From one margin to the other, `height` tall and `top` from the top.

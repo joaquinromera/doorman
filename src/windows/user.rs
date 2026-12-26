@@ -10,9 +10,11 @@ use windows_sys::Win32::Foundation::HWND;
 
 /// Who says what opens a link; tests answer themselves.
 pub trait User {
-    /// Which of `choices` opens `url`, if any. The browsers of `launched`
+    /// Which of `choices` opens `url`, if any, in the order they are left in,
+    /// which the user can change. The browsers of `launched`
     /// may come up meanwhile, which is no answer.
-    fn ask(&self, url: &str, choices: &[Choice], launched: &RefCell<Launched>) -> Option<usize>;
+    fn ask(&self, url: &str, choices: &mut [Choice], launched: &RefCell<Launched>)
+    -> Option<usize>;
 
     /// Say why a link was not opened.
     fn tell(&self, failure: &NotOpened);
@@ -29,7 +31,12 @@ pub struct AtTheScreen {
 }
 
 impl User for AtTheScreen {
-    fn ask(&self, url: &str, choices: &[Choice], launched: &RefCell<Launched>) -> Option<usize> {
+    fn ask(
+        &self,
+        url: &str,
+        choices: &mut [Choice],
+        launched: &RefCell<Launched>,
+    ) -> Option<usize> {
         // Windows does not tell the picker who takes its keyboard, but has
         // them in front by then.
         let came = || came_for_a_link(front::window(), launched);
@@ -76,8 +83,8 @@ mod tests {
     /// What `user` answers when `message` comes to the picker, with `detail`.
     fn answer_to(user: &AtTheScreen, message: u32, detail: u32) -> Option<usize> {
         let keys = thread::spawn(move || post(painted_picker(), message, detail));
-        let rows = [choice("One", "one.exe")];
-        let picked = in_time(|| user.ask("https://x.y", &rows, &RefCell::default()));
+        let mut rows = [choice("One", "one.exe")];
+        let picked = in_time(|| user.ask("https://x.y", &mut rows, &RefCell::default()));
         keys.join().unwrap();
         picked
     }

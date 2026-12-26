@@ -44,7 +44,12 @@ struct Script {
 }
 
 impl User for &Script {
-    fn ask(&self, url: &str, choices: &[Choice], launched: &RefCell<Launched>) -> Option<usize> {
+    fn ask(
+        &self,
+        url: &str,
+        choices: &mut [Choice],
+        launched: &RefCell<Launched>,
+    ) -> Option<usize> {
         assert_eq!(choices.len(), rows().len());
         self.noted.borrow_mut().push(format!("asked for {url}"));
         let explains = launched

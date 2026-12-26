@@ -34,13 +34,16 @@ fn puts_two_lines_in_a_row_one_right_under_the_other() {
 }
 
 #[test]
-fn puts_the_picture_left_of_the_names_and_the_keys_right() {
+fn puts_the_picture_left_of_the_names_and_the_keys_and_the_handle_right() {
     let layout = Layout::new(96, 3);
-    let (picture, names, hint) = layout.parts(&layout.row(0));
-    assert_eq!(sides(picture), [24, 103, 60, 139]);
-    assert_eq!(sides(layout.badge(&picture)), [45, 124, 63, 142]);
-    assert_eq!(sides(names), [72, 93, 516, 149]);
-    assert_eq!(sides(hint), [528, 93, 576, 149]);
+    let parts = layout.parts(&layout.row(0));
+    assert_eq!(sides(parts.picture), [24, 103, 60, 139]);
+    assert_eq!(sides(layout.badge(&parts.picture)), [45, 124, 63, 142]);
+    assert_eq!(sides(parts.names), [72, 93, 488, 149]);
+    assert_eq!(sides(parts.hint), [500, 93, 548, 149]);
+    let lines = parts.handle.map(sides);
+    let line = |top| [560, top, 576, top + 1];
+    assert_eq!(lines, [116, 120, 124].map(line));
 }
 
 #[test]
@@ -86,4 +89,25 @@ fn tells_the_row_at_a_point() {
     assert_eq!(row_at(300, 260), Some(2));
     let beside = [(11, 100), (588, 100), (300, 92), (300, 261)];
     assert_eq!(beside.map(|(x, y)| row_at(x, y)), [None; 4]);
+}
+
+#[test]
+fn tells_the_row_whose_handle_is_at_a_point() {
+    let layout = Layout::new(96, 3);
+    let handle_at = |x, y| layout.handle_at(POINT { x, y });
+    assert_eq!(
+        [handle_at(548, 93), handle_at(587, 210)],
+        [Some(0), Some(2)]
+    );
+    assert_eq!([handle_at(547, 93), handle_at(588, 93)], [None; 2]);
+}
+
+#[test]
+fn tells_the_row_nearest_to_a_height_and_whether_that_is_past_them_all() {
+    let layout = Layout::new(96, 3);
+    let near = [-500, 92, 93, 148, 149, 260, 261, 900];
+    let nearest = near.map(|y| layout.nearest_to(y));
+    assert_eq!(nearest, [0, 0, 0, 0, 1, 2, 2, 2]);
+    let beyond = near.map(|y| layout.beyond_the_rows(y));
+    assert_eq!(beyond, [-1, -1, 0, 0, 0, 0, 1, 1]);
 }
