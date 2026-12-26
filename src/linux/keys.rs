@@ -1,10 +1,10 @@
 //! What each key does in the picker, besides typing and Return.
 
+use doorman::row_digits;
 use gtk::gdk::{Key, ModifierType};
 
-/// The digits that open a row with Ctrl, from the first row down: in the
-/// order of the keyboard, where 0 comes after 9.
-const DIGITS: [u32; 10] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+/// How many keys the row of digits has.
+const DIGIT_KEYS: usize = 10;
 
 #[derive(Debug, PartialEq)]
 pub enum Command {
@@ -26,11 +26,6 @@ pub fn command(key: Key, code: u32, modifiers: ModifierType) -> Option<Command> 
     }
 }
 
-/// The digit that opens the row at `position` with Ctrl, if one does.
-pub fn digit(position: usize) -> Option<u32> {
-    DIGITS.get(position).copied()
-}
-
 /// The position Ctrl and a digit stand for, without Alt or Super. On some
 /// keyboards, such as French ones, the digits are typed with Shift: there the
 /// digit opens its row, and so does its key by itself.
@@ -44,15 +39,14 @@ fn shortcut(key: Key, code: u32, modifiers: ModifierType) -> Option<usize> {
 }
 
 fn typed_digit(key: Key) -> Option<usize> {
-    let typed = key.to_unicode()?.to_digit(10)?;
-    DIGITS.iter().position(|&digit| digit == typed)
+    row_digits::position(key.to_unicode()?.to_digit(10)?)
 }
 
 /// Where a key is in the row of digits, counting from 0. X11 numbers those
 /// ten keys from 10 on whatever the layout, and GTK does the same on Wayland.
 fn place_in_digit_row(code: u32) -> Option<usize> {
     let place = code.checked_sub(10)? as usize;
-    (place < DIGITS.len()).then_some(place)
+    (place < DIGIT_KEYS).then_some(place)
 }
 
 #[cfg(test)]
@@ -108,12 +102,6 @@ mod tests {
     fn leaves_control_shift_and_a_digits_key_alone_where_digits_need_no_shift() {
         let shifted = ModifierType::CONTROL_MASK | ModifierType::SHIFT_MASK;
         assert_eq!(super::command(Key::numbersign, 12, shifted), None);
-    }
-
-    #[test]
-    fn the_first_ten_rows_have_a_digit_the_tenth_0() {
-        let digits: Vec<_> = (0..12).map_while(digit).collect();
-        assert_eq!(digits, [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]);
     }
 
     #[test]
