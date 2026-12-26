@@ -18,15 +18,17 @@ Darwin)
     # anything, as in scripts/coverage.sh; drop from here as tests cover them.
     cargo mutants \
         -e 'src/**/linux/**' -e 'src/**/linux.rs' -e 'src/**/windows.rs' \
-        -e 'src/macos/**' -e src/main.rs -e src/safari_menu.rs \
+        -e 'src/macos/**' -e 'src/windows/**' -e src/main.rs \
+        -e src/safari_menu.rs \
         -e src/timing.rs "$@"
     ;;
 Linux)
-    # Safari and timing are macOS-only modules. main.rs holds the macOS
+    # Neither Safari's modules nor timing are built here. main.rs holds the macOS
     # main, and the Linux one's only mutant does not build.
     scripts/headless.sh cargo mutants \
         -e 'src/macos/**' -e 'src/**/macos.rs' -e 'src/**/windows.rs' \
-        -e 'src/safari*.rs' -e src/main.rs -e src/timing.rs "$@"
+        -e 'src/windows/**' -e 'src/safari*.rs' -e src/main.rs \
+        -e src/timing.rs "$@"
     ;;
 *)
     # Windows, under Git Bash. main.rs holds the other systems' mains too.

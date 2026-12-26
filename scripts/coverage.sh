@@ -18,7 +18,8 @@ Darwin)
     cargo llvm-cov "$@" --ignore-filename-regex "$skipped"
     ;;
 Linux) scripts/headless.sh cargo llvm-cov "$@" ;;
-# Windows, under Git Bash: no picker yet, so no display to stand in for.
+# Windows, under Git Bash. The picker's tests need a desktop someone is logged
+# on to, as CI has; over SSH there is none.
 *) cargo llvm-cov "$@" ;;
 esac
 
