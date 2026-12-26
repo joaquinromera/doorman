@@ -103,7 +103,18 @@ fn glass_around(content: &NSView, mtm: MainThreadMarker) -> Retained<NSGlassEffe
     let glass = NSGlassEffectView::new(mtm);
     glass.setCornerRadius(CORNER_RADIUS);
     glass.setContentView(Some(content));
+    clip_to_corners(&glass);
     glass
+}
+
+/// Keep `glass` from drawing outside its curve. While its window is active it
+/// casts a faint shadow there, and macOS would outline the window around that:
+/// a square behind the rounded corners.
+fn clip_to_corners(glass: &NSGlassEffectView) {
+    glass.setWantsLayer(true);
+    let layer = glass.layer().expect("a view that wants a layer has one");
+    layer.setCornerRadius(CORNER_RADIUS);
+    layer.setMasksToBounds(true);
 }
 
 fn screen_under_pointer(mtm: MainThreadMarker) -> Retained<NSScreen> {
