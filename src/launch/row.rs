@@ -27,7 +27,7 @@ pub struct NotOpened {
 }
 
 impl NotOpened {
-    fn new(row: String, error: &io::Error) -> Self {
+    pub(crate) fn new(row: String, error: &io::Error) -> Self {
         let reason = error.to_string();
         Self { row, reason }
     }

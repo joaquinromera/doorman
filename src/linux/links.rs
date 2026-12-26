@@ -1,8 +1,9 @@
 //! The links waiting to be opened, those a picker or a browser has, and what
 //! it takes to open them.
 
-use super::{launches::Launches, link::Link};
-use doorman::{choice::Choice, launch, link_queue::LinkQueue};
+use super::launches::Launches;
+use doorman::{choice::Choice, launch, link::Link, link_queue::LinkQueue};
+use gtk::{gdk, prelude::*};
 use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
 pub struct Links {
@@ -30,6 +31,15 @@ impl Links {
     pub fn add(&self, urls: impl Iterator<Item = String>) {
         let browsable = urls.filter(|url| launch::is_browsable(url));
         let mut queue = self.queue.borrow_mut();
-        browsable.for_each(|url| queue.arrive(Link::arriving(url)));
+        browsable.for_each(|url| queue.arrive(Link::arriving(url, alt_is_held())));
     }
+}
+
+/// Whether Alt is down right now. Only X11 says so before a window of ours
+/// has the keyboard; on Wayland this is false, and the rules apply.
+fn alt_is_held() -> bool {
+    let seat = gdk::Display::default().and_then(|display| display.default_seat());
+    let keyboard = seat.and_then(|seat| seat.keyboard());
+    let alt = gdk::ModifierType::ALT_MASK;
+    keyboard.is_some_and(|keys| keys.modifier_state().contains(alt))
 }
