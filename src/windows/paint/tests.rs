@@ -21,6 +21,7 @@ fn drawn_rows(url: &str, rows: &Rows) -> (Canvas, Layout) {
         rows,
         layout: &layout,
         fonts: &fonts,
+        pictures: &Pictures::default(),
     };
     scene.draw(canvas.dc, &canvas.area());
     (canvas, layout)
@@ -56,7 +57,9 @@ fn writes_the_link_and_every_row_with_the_highlighted_one_filled() {
             color(*fill),
             "{position}"
         );
-        assert!(has_text(&canvas, layout.indented(area)), "{position}");
+        let (picture, names, _) = layout.parts(&area);
+        assert!(has_text(&canvas, picture), "{position}");
+        assert!(has_text(&canvas, names), "{position}");
     }
     assert_eq!(canvas.color(0, 0), color(COLOR_WINDOW));
 }
@@ -67,7 +70,7 @@ fn draws_the_rows_in_view() {
     // Four rows down of five, the last of the three in view is the fifth.
     let names = |from, down| {
         let (canvas, layout) = drawn("https://x.y", &choices[from..], down);
-        canvas.pixels(layout.names_and_hint(layout.row(2)).0)
+        canvas.pixels(layout.parts(&layout.row(2)).1)
     };
     assert!(names(0, 4) == names(2, 2));
     assert!(names(0, 4) != names(0, 2));
@@ -78,14 +81,14 @@ fn puts_a_subtitle_under_the_title_and_a_title_alone_in_the_middle() {
     let mut alone = choice("One", "whoami.exe");
     alone.profile = None;
     let (canvas, layout) = drawn("https://x.y", &[choice("One", "whoami.exe"), alone], 0);
-    let written = |row| canvas.lines_with_text(layout.indented(layout.row(row)));
+    let written = |row| canvas.lines_with_text(layout.parts(&layout.row(row)).1);
     let (both, alone) = (written(0), written(1));
     // As far from the top as from the bottom, give or take what hangs under
     // a line of text.
     let middle = (alone.start + alone.end) / 2;
     assert!((24..=32).contains(&middle), "{alone:?}");
     assert!(both.start < alone.start && both.end > alone.end, "{both:?}");
-    let gaps = canvas.lines_without_text(layout.indented(layout.row(0)), both);
+    let gaps = canvas.lines_without_text(layout.parts(&layout.row(0)).1, both);
     assert!(gaps > 0, "the lines run into each other");
 }
 
@@ -133,7 +136,7 @@ fn shows_the_keys_of_the_first_ten_rows() {
     let mut rows = Rows::new(&choices, 3);
     let hints = |rows: &Rows| {
         let (canvas, layout) = drawn_rows("https://x.y", rows);
-        let hint = |row| layout.names_and_hint(layout.indented(layout.row(row))).1;
+        let hint = |row| layout.parts(&layout.row(row)).2;
         [0, 1, 2].map(|row| canvas.pixels(hint(row)))
     };
     let [_, second, third] = hints(&rows);

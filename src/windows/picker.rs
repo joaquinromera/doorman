@@ -8,6 +8,7 @@ use super::{
     fonts::Fonts,
     layout::Layout,
     paint::Scene,
+    pictures::Pictures,
     pointer::Pointer,
     rows::Rows,
     screen,
@@ -37,6 +38,7 @@ pub struct Picker<'a> {
     window: Window,
     layout: Cell<Layout>,
     fonts: Fonts,
+    pictures: Pictures,
     rows: RefCell<Rows<'a>>,
     pointer: Pointer,
     /// Whether it was painted, so that the user has seen it.
@@ -76,6 +78,7 @@ impl<'a> Picker<'a> {
             window: Window::new(&layout, &screen.area),
             layout: Cell::new(layout),
             fonts: Fonts::new(&layout),
+            pictures: Pictures::default(),
             rows: RefCell::new(rows),
             pointer: Pointer::default(),
             seen: Cell::default(),
@@ -143,6 +146,7 @@ impl<'a> Picker<'a> {
             rows: &self.rows.borrow(),
             layout: &self.layout.get(),
             fonts: &self.fonts,
+            pictures: &self.pictures,
         };
         self.window.paint(|canvas, area| scene.draw(canvas, area));
     }

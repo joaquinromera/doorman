@@ -34,10 +34,12 @@ fn puts_two_lines_in_a_row_one_right_under_the_other() {
 }
 
 #[test]
-fn puts_the_keys_right_of_the_names() {
+fn puts_the_picture_left_of_the_names_and_the_keys_right() {
     let layout = Layout::new(96, 3);
-    let (names, hint) = layout.names_and_hint(layout.indented(layout.row(0)));
-    assert_eq!(sides(names), [24, 93, 516, 149]);
+    let (picture, names, hint) = layout.parts(&layout.row(0));
+    assert_eq!(sides(picture), [24, 103, 60, 139]);
+    assert_eq!(sides(layout.badge(&picture)), [45, 124, 63, 142]);
+    assert_eq!(sides(names), [72, 93, 516, 149]);
     assert_eq!(sides(hint), [528, 93, 576, 149]);
 }
 
