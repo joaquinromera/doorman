@@ -58,3 +58,21 @@ jobs:
       - run: gh release upload --clobber "$GITHUB_REF_NAME" target/doorman-linux-x86_64.deb
         env:
           GH_TOKEN: ${{ github.token }}
+
+  windows:
+    # Adds to the release the first job creates.
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fetch --locked
+      - run: scripts/bundle-setup.sh && scripts/check-setup.sh
+      - run: gh release upload --clobber "$GITHUB_REF_NAME" target/doorman-windows-x86_64-setup.exe
+        env:
+          GH_TOKEN: ${{ github.token }}

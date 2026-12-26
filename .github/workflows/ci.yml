@@ -53,6 +53,9 @@ jobs:
         run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           scripts/bundle-dmg.sh && scripts/check-dmg.sh
+      # Fails when the installer does not install, register or go away.
+      - if: runner.os == 'Windows'
+        run: scripts/bundle-setup.sh && scripts/check-setup.sh
       # Fails when a step before the panel does much more work than it did.
       - run: cargo test --release --test allocations -- --nocapture
       # Fails when finding the browsers would hold up the picker.

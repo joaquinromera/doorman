@@ -1,0 +1,4 @@
+# The program for Windows brings Microsoft's C runtime along: a fresh Windows
+# does not have it, and Doorman would not start there.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

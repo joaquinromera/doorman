@@ -43,6 +43,11 @@ windows-sys = { version = "0.61", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
+[target.'cfg(windows)'.build-dependencies]
+# Puts the icon in the program. Without its feature, which reads what to put
+# there from this file.
+winresource = { version = "0.1.34", default-features = false }
+
 [dev-dependencies]
 # Without fork and timeout, which run each case in a child process.
 proptest = { version = "1.12", default-features = false, features = ["std"] }
