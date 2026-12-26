@@ -5,7 +5,7 @@ use super::{fonts, wide};
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::{
     Foundation::{HWND, RECT},
-    Graphics::Gdi::{DeleteObject, HFONT},
+    Graphics::Gdi::{DeleteObject, FW_NORMAL, HFONT},
     UI::{
         Controls::{EM_SETCUEBANNER, EM_SETMARGINS},
         Input::KeyboardAndMouse::SetFocus,
@@ -49,7 +49,7 @@ impl Search {
             )
         };
         assert!(!field.is_null(), "Windows made no search field");
-        let (font, hint) = (fonts::font(size), wide(HINT));
+        let (font, hint) = (fonts::font(size, FW_NORMAL), wide(HINT));
         // SAFETY: `hint` ends in a zero and is copied, and `font` is freed
         // after the field is gone.
         unsafe {

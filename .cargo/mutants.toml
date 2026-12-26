@@ -66,6 +66,8 @@ exclude_re = [
     # changes that depends on the program in front, so a test would be flaky.
     "replace Window::take_keyboard with \\(\\)$",
     "src/windows/picker.rs.* delete ! in Picker<'a>::paint$",
+    # GDI+ does not say what it still holds.
+    "src/windows/circle.rs.* replace <impl Drop for Photo>::drop with \\(\\)$",
     # Windows does not say how a window's corners are drawn.
     "replace round_corners with \\(\\)$",
 ]

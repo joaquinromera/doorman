@@ -2,7 +2,7 @@
 //! being opened, then the rows in view with the keys that open them, in the
 //! colors Windows is set to, contrast themes included.
 
-use super::{fonts::Fonts, layout::Layout, rows::Rows, wide};
+use super::{fonts::Fonts, layout::Layout, pictures::Pictures, rows::Rows, wide};
 use doorman::{choice::Choice, no_rows, row_digits};
 use windows_sys::Win32::{
     Foundation::RECT,
@@ -25,6 +25,7 @@ pub struct Scene<'a> {
     pub rows: &'a Rows<'a>,
     pub layout: &'a Layout,
     pub fonts: &'a Fonts,
+    pub pictures: &'a Pictures,
 }
 
 impl Scene<'_> {
@@ -63,7 +64,9 @@ impl Scene<'_> {
             fill(canvas, &area, COLOR_HIGHLIGHT);
             colors = [COLOR_HIGHLIGHTTEXT; 2];
         }
-        let (names, hint) = self.layout.names_and_hint(self.layout.indented(area));
+        let (picture, names, hint) = self.layout.parts(&area);
+        self.pictures
+            .draw(canvas, choice, picture, self.layout, self.fonts);
         self.write_names(canvas, choice, names, colors);
         if let Some(digit) = row_digits::digit(position) {
             let ink = Ink(self.fonts.small, colors[1]);

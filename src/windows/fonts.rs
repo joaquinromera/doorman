@@ -2,7 +2,8 @@
 
 use super::{layout::Layout, wide};
 use windows_sys::Win32::Graphics::Gdi::{
-    CLEARTYPE_QUALITY, CreateFontW, DEFAULT_CHARSET, DeleteObject, FW_NORMAL, HFONT,
+    CLEARTYPE_QUALITY, CreateFontW, DEFAULT_CHARSET, DeleteObject, FONT_WEIGHT, FW_NORMAL,
+    FW_SEMIBOLD, HFONT,
 };
 
 /// Windows' own, on every Windows that Rust programs run on.
@@ -11,14 +12,17 @@ const FACE: &str = "Segoe UI";
 pub struct Fonts {
     pub title: HFONT,
     pub small: HFONT,
+    /// For the letter that stands for a profile without a photo.
+    pub initial: HFONT,
 }
 
 impl Fonts {
     pub fn new(layout: &Layout) -> Self {
-        let sized = |pixels| font(layout.scaled(pixels));
+        let sized = |pixels, weight| font(layout.scaled(pixels), weight);
         Self {
-            title: sized(16),
-            small: sized(12),
+            title: sized(16, FW_NORMAL),
+            small: sized(12, FW_NORMAL),
+            initial: sized(16, FW_SEMIBOLD),
         }
     }
 }
@@ -29,14 +33,15 @@ impl Drop for Fonts {
         unsafe {
             DeleteObject(self.title);
             DeleteObject(self.small);
+            DeleteObject(self.initial);
         }
     }
 }
 
 /// The font whose letters are `size` pixels tall, not counting the space
 /// above them, which a negative height asks for.
-pub fn font(size: i32) -> HFONT {
-    let (face, weight) = (wide(FACE), FW_NORMAL as i32);
+pub fn font(size: i32, weight: FONT_WEIGHT) -> HFONT {
+    let (face, weight) = (wide(FACE), weight as i32);
     let (charset, quality) = (DEFAULT_CHARSET as u32, CLEARTYPE_QUALITY as u32);
     // SAFETY: `face` ends in a zero and outlives the call.
     unsafe {
@@ -79,10 +84,13 @@ pub mod tests {
     fn makes_fonts_for_the_scale_of_the_screen_and_frees_them() {
         let _alone = one_at_a_time();
         let fonts = Fonts::new(&Layout::new(144, 1));
-        let made = [fonts.title, fonts.small];
+        let made = [fonts.title, fonts.small, fonts.initial];
         let sized = |height| Some((height, FACE.to_string()));
-        assert_eq!(made.map(height_and_face), [sized(-24), sized(-18)]);
+        assert_eq!(
+            made.map(height_and_face),
+            [sized(-24), sized(-18), sized(-24)]
+        );
         drop(fonts);
-        assert_eq!(made.map(height_and_face), [None, None]);
+        assert_eq!(made.map(height_and_face), [None, None, None]);
     }
 }

@@ -4,6 +4,8 @@
 mod app;
 mod arrival;
 mod at_once;
+mod browser_icon;
+mod circle;
 mod default_browser;
 mod errand;
 mod file_link;
@@ -17,6 +19,7 @@ mod mailbox;
 mod message;
 mod paint;
 mod picker;
+mod pictures;
 mod pointer;
 mod registration;
 mod registry;
