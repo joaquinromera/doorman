@@ -9,13 +9,12 @@ here is promised or scheduled. Known bugs are in the
 Done: finding Chrome, Brave, Edge, Vivaldi and Chromium with their
 profiles, and the command that opens a link in each, tested in CI and
 tried on Windows 11 with all five installed.
-Running `doorman <link>` on Windows shows a picker with the rows, to move
-through with the arrows and open with Return or a click.
+Running `doorman <link>` on Windows opens the link by rule or shows a
+picker with the rows, to move through with the arrows and open with Return
+or a click. One Doorman takes all links, in turn.
 
 Left to do:
 
-- [One Doorman](https://github.com/joaquinromera/doorman/issues/113) for all
-  links, and rules, which need the picker to fall back on.
 - [The rest of the picker](https://github.com/joaquinromera/doorman/issues/114):
   search, shortcuts, scrolling, pictures and reordering.
 - [Registering as a browser](https://github.com/joaquinromera/doorman/issues/115),
@@ -57,10 +56,9 @@ Rules by link text and time are in, and by source app on macOS (see
 
 - **Place:** at the office, open in the work profile. Needs Location
   Services, one more permission to ask for.
-- **Source app on Linux:** nothing there tells Doorman which app sent a
-  link. On Wayland nothing tells it that Alt is held either, so a rule
+- **Source app on Linux and Windows:** nothing there tells Doorman which app
+  sent a link. On Wayland nothing tells it that Alt is held either, so a rule
   cannot be overridden from the keyboard.
-- **Windows:** rules are not looked at yet; see above.
 - A way to write rules without editing JSON.
 
 ## Fewer permissions
