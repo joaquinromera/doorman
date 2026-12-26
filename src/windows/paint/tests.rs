@@ -6,7 +6,7 @@ use windows_sys::Win32::Foundation::COLORREF;
 
 /// The picker drawn with `choices` at 100%, `down` rows below the first
 /// highlighted, on a screen with room for three.
-fn drawn(url: &str, choices: &[Choice], down: usize) -> (Canvas, Layout) {
+fn drawn(url: &str, choices: &mut [Choice], down: usize) -> (Canvas, Layout) {
     let mut rows = Rows::new(choices, 3);
     rows.view = (0..down).fold(rows.view, |view, _| view.down());
     drawn_rows(url, &rows)
@@ -45,7 +45,7 @@ fn rows(count: usize) -> Vec<Choice> {
 
 #[test]
 fn writes_the_link_and_every_row_with_the_highlighted_one_filled() {
-    let (canvas, layout) = drawn("https://x.y", &rows(3), 1);
+    let (canvas, layout) = drawn("https://x.y", &mut rows(3), 1);
     assert!(has_text(&canvas, layout.link()));
     for (position, fill) in [COLOR_WINDOW, COLOR_HIGHLIGHT, COLOR_WINDOW]
         .iter()
@@ -57,20 +57,23 @@ fn writes_the_link_and_every_row_with_the_highlighted_one_filled() {
             color(*fill),
             "{position}"
         );
-        let (picture, names, _) = layout.parts(&area);
-        assert!(has_text(&canvas, picture), "{position}");
-        assert!(has_text(&canvas, names), "{position}");
+        let parts = layout.parts(&area);
+        assert!(has_text(&canvas, parts.picture), "{position}");
+        assert!(has_text(&canvas, parts.names), "{position}");
+        let line = parts.handle[0];
+        let handle = canvas.color(line.left, line.top);
+        assert_ne!(handle, color(*fill), "{position}");
     }
     assert_eq!(canvas.color(0, 0), color(COLOR_WINDOW));
 }
 
 #[test]
 fn draws_the_rows_in_view() {
-    let choices = rows(5);
+    let mut choices = rows(5);
     // Four rows down of five, the last of the three in view is the fifth.
-    let names = |from, down| {
-        let (canvas, layout) = drawn("https://x.y", &choices[from..], down);
-        canvas.pixels(layout.parts(&layout.row(2)).1)
+    let mut names = |from, down| {
+        let (canvas, layout) = drawn("https://x.y", &mut choices[from..], down);
+        canvas.pixels(layout.parts(&layout.row(2)).names)
     };
     assert!(names(0, 4) == names(2, 2));
     assert!(names(0, 4) != names(0, 2));
@@ -80,21 +83,21 @@ fn draws_the_rows_in_view() {
 fn puts_a_subtitle_under_the_title_and_a_title_alone_in_the_middle() {
     let mut alone = choice("One", "whoami.exe");
     alone.profile = None;
-    let (canvas, layout) = drawn("https://x.y", &[choice("One", "whoami.exe"), alone], 0);
-    let written = |row| canvas.lines_with_text(layout.parts(&layout.row(row)).1);
+    let (canvas, layout) = drawn("https://x.y", &mut [choice("One", "whoami.exe"), alone], 0);
+    let written = |row| canvas.lines_with_text(layout.parts(&layout.row(row)).names);
     let (both, alone) = (written(0), written(1));
     // As far from the top as from the bottom, give or take what hangs under
     // a line of text.
     let middle = (alone.start + alone.end) / 2;
     assert!((24..=32).contains(&middle), "{alone:?}");
     assert!(both.start < alone.start && both.end > alone.end, "{both:?}");
-    let gaps = canvas.lines_without_text(layout.parts(&layout.row(0)).1, both);
+    let gaps = canvas.lines_without_text(layout.parts(&layout.row(0)).names, both);
     assert!(gaps > 0, "the lines run into each other");
 }
 
 #[test]
 fn says_so_when_there_are_no_rows() {
-    let (canvas, layout) = drawn("https://x.y", &[], 0);
+    let (canvas, layout) = drawn("https://x.y", &mut [], 0);
     assert!(has_text(&canvas, layout.indented(layout.row(0))));
     assert_eq!(
         canvas.color(12, 93),
@@ -108,7 +111,7 @@ fn says_so_when_there_are_no_rows() {
 #[test]
 fn keeps_a_long_link_on_its_line() {
     let long = format!("https://x.y/{}", "a".repeat(100_000));
-    let (canvas, layout) = drawn(&long, &rows(1), 0);
+    let (canvas, layout) = drawn(&long, &mut rows(1), 0);
     let link = layout.link();
     let right_of_it = RECT {
         left: link.right,
@@ -122,7 +125,7 @@ fn keeps_a_long_link_on_its_line() {
 #[test]
 fn writes_a_title_in_full_and_as_it_is() {
     let picture = |title| {
-        let (canvas, layout) = drawn("https://x.y", &[choice(title, "whoami.exe")], 0);
+        let (canvas, layout) = drawn("https://x.y", &mut [choice(title, "whoami.exe")], 0);
         canvas.pixels(layout.row(0))
     };
     assert!(picture("One") != picture("Ode"));
@@ -132,11 +135,11 @@ fn writes_a_title_in_full_and_as_it_is() {
 
 #[test]
 fn shows_the_keys_of_the_first_ten_rows() {
-    let choices: Vec<_> = (0..11).map(|_| choice("Same", "whoami.exe")).collect();
-    let mut rows = Rows::new(&choices, 3);
+    let mut choices: Vec<_> = (0..11).map(|_| choice("Same", "whoami.exe")).collect();
+    let mut rows = Rows::new(&mut choices, 3);
     let hints = |rows: &Rows| {
         let (canvas, layout) = drawn_rows("https://x.y", rows);
-        let hint = |row| layout.parts(&layout.row(row)).2;
+        let hint = |row| layout.parts(&layout.row(row)).hint;
         [0, 1, 2].map(|row| canvas.pixels(hint(row)))
     };
     let [_, second, third] = hints(&rows);
@@ -150,7 +153,7 @@ fn shows_the_keys_of_the_first_ten_rows() {
 #[test]
 fn marks_which_rows_are_in_view_only_when_not_all_are() {
     let marked = |count| {
-        let (canvas, layout) = drawn("https://x.y", &rows(count), 0);
+        let (canvas, layout) = drawn("https://x.y", &mut rows(count), 0);
         let first = layout.row(0);
         canvas.color(594, first.top) == color(COLOR_GRAYTEXT)
     };
@@ -160,15 +163,15 @@ fn marks_which_rows_are_in_view_only_when_not_all_are() {
 
 #[test]
 fn draws_a_line_between_the_link_and_the_rows() {
-    let (canvas, layout) = drawn("https://x.y", &rows(1), 0);
+    let (canvas, layout) = drawn("https://x.y", &mut rows(1), 0);
     let line = layout.line();
     assert_eq!(canvas.color(line.left, line.top), color(COLOR_3DLIGHT));
 }
 
 #[test]
 fn says_so_when_the_search_leaves_no_row() {
-    let choices = rows(3);
-    let mut rows = Rows::new(&choices, 3);
+    let mut choices = rows(3);
+    let mut rows = Rows::new(&mut choices, 3);
     rows.show_matching("nothing");
     let (canvas, layout) = drawn_rows("https://x.y", &rows);
     assert!(has_text(&canvas, layout.indented(layout.row(0))));

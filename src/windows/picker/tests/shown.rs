@@ -12,7 +12,7 @@ use crate::windows::testing::{
 use std::thread;
 use windows_sys::Win32::UI::{
     Input::KeyboardAndMouse::GetFocus,
-    WindowsAndMessaging::{GCLP_HCURSOR, GetClassLongPtrW, PostQuitMessage, WM_CHAR},
+    WindowsAndMessaging::{GCLP_HCURSOR, GetClassLongPtrW, PostQuitMessage},
 };
 
 #[test]
@@ -28,7 +28,7 @@ fn paints_the_rows_and_follows_the_keys() {
         post(window, WM_KEYDOWN, VK_RETURN.into());
     });
     let (row, window) =
-        in_time(|| ask("https://x.y", &rows(), None, &by_the_user)).expect("no row was picked");
+        in_time(|| ask("https://x.y", &mut rows(), None, &by_the_user)).expect("no row was picked");
     assert_eq!(row, 1);
     assert!(
         picker_on_screen().is_some(),
@@ -48,15 +48,15 @@ fn stays_on_top_and_out_of_the_taskbar() {
         press(window, VK_ESCAPE);
         does
     });
-    in_time(|| ask("https://x.y", &rows(), None, &by_the_user));
+    in_time(|| ask("https://x.y", &mut rows(), None, &by_the_user));
     assert!(user.join().unwrap());
 }
 
 #[test]
 fn ends_without_an_answer_when_windows_ends_the_program() {
     let _alone = one_at_a_time();
-    let choices = rows();
-    let picker = Picker::new("https://x.y", &choices, &by_the_user);
+    let mut choices = rows();
+    let picker = Picker::new("https://x.y", &mut choices, &by_the_user);
     // SAFETY: takes a number.
     unsafe { PostQuitMessage(0) };
     in_time(|| {
@@ -78,7 +78,7 @@ fn stays_up_when_a_browser_takes_the_keyboard() {
         wait_for(|| is_highlighted(window, 1).then_some(())).expect("it is gone");
         post(window, WM_KEYDOWN, VK_RETURN.into());
     });
-    let picked = in_time(|| ask("https://x.y", &rows(), None, &|| true));
+    let picked = in_time(|| ask("https://x.y", &mut rows(), None, &|| true));
     assert_eq!(picked.map(|(row, _)| row), Some(1));
     user.join().unwrap();
 }
@@ -101,7 +101,7 @@ fn typing_leaves_the_rows_that_match_and_return_opens_the_first() {
         assert_eq!(corner(window), before);
         press(window, VK_RETURN);
     });
-    let picked = in_time(|| ask("https://x.y", &rows(), None, &by_the_user));
+    let picked = in_time(|| ask("https://x.y", &mut rows(), None, &by_the_user));
     assert_eq!(picked.map(|(row, _)| row), Some(2));
     user.join().unwrap();
 }
@@ -119,7 +119,7 @@ fn return_with_nothing_matching_leaves_it_up_to_search_again() {
         wait_for(|| (size(window) == size_with(3)).then_some(())).expect("the rows are gone");
         press(window, VK_RETURN);
     });
-    let picked = in_time(|| ask("https://x.y", &rows(), None, &by_the_user));
+    let picked = in_time(|| ask("https://x.y", &mut rows(), None, &by_the_user));
     assert_eq!(picked.map(|(row, _)| row), Some(0));
     user.join().unwrap();
 }
@@ -127,8 +127,8 @@ fn return_with_nothing_matching_leaves_it_up_to_search_again() {
 #[test]
 fn the_search_has_the_keys_when_the_picker_has_the_keyboard() {
     let _alone = one_at_a_time();
-    let choices = rows();
-    let picker = Picker::new("https://x.y", &choices, &by_the_user);
+    let mut choices = rows();
+    let picker = Picker::new("https://x.y", &mut choices, &by_the_user);
     assert!(picker.handle(WM_SETFOCUS, 0, 0));
     // SAFETY: takes nothing.
     let focused = unsafe { GetFocus() };

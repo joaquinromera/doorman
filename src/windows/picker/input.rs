@@ -3,10 +3,9 @@
 use super::Picker;
 use crate::windows::{
     keys::{self, Command, Held},
-    pointer,
     view::View,
 };
-use windows_sys::Win32::{Foundation::LPARAM, UI::Input::KeyboardAndMouse::VIRTUAL_KEY};
+use windows_sys::Win32::{Foundation::POINT, UI::Input::KeyboardAndMouse::VIRTUAL_KEY};
 
 impl Picker<'_> {
     /// Act on a key the picker knows, and let the search field have the rest.
@@ -38,12 +37,14 @@ impl Picker<'_> {
         self.show(view.scrolled(rows));
     }
 
-    fn show(&self, view: View) {
+    pub(super) fn show(&self, view: View) {
         self.rows.borrow_mut().view = view;
         self.window.redraw();
     }
 
     pub(super) fn show_matching_rows(&self) {
+        // The rows it was among may be gone.
+        self.put_down();
         let query = self.window.search.text();
         self.rows.borrow_mut().show_matching(&query);
         let shown = self.rows.borrow().view.shown();
@@ -52,10 +53,23 @@ impl Picker<'_> {
         self.window.redraw();
     }
 
-    /// The choice of the row under the pointer, whose place in the window a
-    /// message packs into `lparam`.
-    pub(super) fn choice_under(&self, lparam: LPARAM) -> Option<usize> {
-        let place = self.layout.get().row_at(pointer::place(lparam))?;
+    /// Take the row at `point` by its handle, or start a click on it.
+    pub(super) fn press_button(&self, point: POINT) {
+        let clicked = (!self.take_up(point)).then(|| self.choice_under(point));
+        self.pointer.press(clicked.flatten());
+    }
+
+    /// Put down the row that is dragged, or open the one clicked: a click has
+    /// to both start and end on it.
+    pub(super) fn release_button(&self, point: POINT) {
+        if !self.put_down() {
+            self.pick(self.pointer.release(self.choice_under(point)));
+        }
+    }
+
+    /// The choice of the row under the pointer, at `point`.
+    fn choice_under(&self, point: POINT) -> Option<usize> {
+        let place = self.layout.get().row_at(point)?;
         let rows = self.rows.borrow();
         rows.choice_at(rows.view.row_at(place)?)
     }
@@ -66,7 +80,7 @@ impl Picker<'_> {
         self.pick(choice);
     }
 
-    pub(super) fn pick(&self, choice: Option<usize>) {
+    fn pick(&self, choice: Option<usize>) {
         if choice.is_some() {
             self.finish(choice);
         }

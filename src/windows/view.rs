@@ -76,7 +76,7 @@ impl View {
 
     /// Highlight `row`, or the last one if it is past that, and bring it in
     /// view.
-    fn highlight(self, row: usize) -> Self {
+    pub fn highlight(self, row: usize) -> Self {
         let highlighted = row.min(self.rows.saturating_sub(1));
         let lowest_first = highlighted.saturating_sub(self.shown.saturating_sub(1));
         let first = self.first.clamp(lowest_first, highlighted);

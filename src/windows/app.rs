@@ -125,10 +125,11 @@ impl<'a, U: User> App<'a, U> {
     /// Open the link of `queued` as the rules or else the user say, if they
     /// do, and listen for its browser failing.
     fn open_one(&mut self, queued: Queued<Link>) {
-        let choices = (self.find_choices)();
-        let by_rule = self.open_by_rule(&queued.link, &choices);
-        let started = by_rule.or_else(|| self.open_as_picked(&queued.link, &choices));
-        if let Some((row, told)) = started {
+        let mut choices = (self.find_choices)();
+        if let Some((row, told)) = self.open_by_rule(&queued.link, &choices) {
+            return self.listen(queued, row, told);
+        }
+        if let Some((row, told)) = self.open_as_picked(&queued.link, &mut choices) {
             self.listen(queued, row, told);
         }
     }
@@ -140,14 +141,19 @@ impl<'a, U: User> App<'a, U> {
     }
 
     /// Ask until a program could be started, or the user wants none.
-    fn open_as_picked<'c>(&self, link: &Link, choices: &'c [Choice]) -> Option<(&'c Choice, Told)> {
+    fn open_as_picked<'c>(
+        &self,
+        link: &Link,
+        choices: &'c mut [Choice],
+    ) -> Option<(&'c Choice, Told)> {
         let earlier = link.failure.iter();
         earlier.for_each(|(_, why)| self.user.tell(why));
         loop {
-            let row = &choices[self.user.ask(&link.url, choices, &self.launched)?];
+            let row = self.user.ask(&link.url, choices, &self.launched)?;
             let (tell, told) = mpsc::channel();
-            match launch::open_row_then(row, &link.url, move |ended| _ = tell.send(ended)) {
-                Ok(()) => return Some((row, told)),
+            match launch::open_row_then(&choices[row], &link.url, move |ended| _ = tell.send(ended))
+            {
+                Ok(()) => return Some((&choices[row], told)),
                 Err(why) => self.user.tell(&why),
             }
         }
