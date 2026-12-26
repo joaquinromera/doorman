@@ -1,7 +1,7 @@
 //! The bare window of a picker: no title bar, over the other windows, and
 //! what it is told goes to the picker.
 
-use super::{picker::Picker, wide};
+use super::{front, picker::Picker, wide};
 use std::{
     ptr::{null, null_mut},
     sync::Once,
@@ -16,16 +16,19 @@ use windows_sys::Win32::{
         },
     },
     UI::WindowsAndMessaging::{
-        ASFW_ANY, AllowSetForegroundWindow, CreateWindowExW, DefWindowProcW, DestroyWindow,
-        DispatchMessageW, GWLP_USERDATA, GetClientRect, GetMessageW, GetWindowLongPtrW, IDC_ARROW,
-        LoadCursorW, MSG, PostMessageW, RegisterClassW, SET_WINDOW_POS_FLAGS, SWP_NOMOVE,
-        SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetForegroundWindow, SetWindowLongPtrW,
-        SetWindowPos, WM_NULL, WNDCLASSW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GWLP_USERDATA,
+        GetClientRect, GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, PostMessageW,
+        RegisterClassW, SET_WINDOW_POS_FLAGS, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
+        SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, WM_APP, WM_NULL, WNDCLASSW,
+        WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
     },
 };
 
 /// The name of this kind of window, also for tests to find it by.
 pub const CLASS: &str = "DoormanPicker";
+
+/// A message of our own: time to take the keyboard back.
+pub const TAKE_KEYBOARD: u32 = WM_APP;
 
 const SHOWN_WHERE_IT_IS: SET_WINDOW_POS_FLAGS =
     SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER;
@@ -61,9 +64,9 @@ impl Window {
         Self(window)
     }
 
-    /// Show the window with the keyboard, and hand `picker` what it is told
-    /// until `is_over`.
-    pub fn run(&self, picker: &Picker, is_over: impl Fn() -> bool) {
+    /// Show the window with the keyboard, over the one `before` it, and hand
+    /// `picker` what it is told until `is_over`.
+    pub fn run(&self, picker: &Picker, before: Option<Self>, is_over: impl Fn() -> bool) {
         // SAFETY: the window is this thread's own, and `picker` outlives its
         // use: it is taken back below, before this returns.
         unsafe {
@@ -72,6 +75,7 @@ impl Window {
             // started Doorman asks, which can be to stay hidden.
             SetWindowPos(self.0, null_mut(), 0, 0, 0, 0, SHOWN_WHERE_IT_IS);
             self.take_keyboard();
+            drop(before);
             let mut message = MSG::default();
             while !is_over() && GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
                 DispatchMessageW(&message);
@@ -80,19 +84,19 @@ impl Window {
         }
     }
 
-    /// Windows may refuse. The picker is then on top all the same, and a
-    /// click gives it the keyboard.
+    /// Take the keyboard and keep it. Windows may refuse. The picker is then
+    /// on top all the same, and a click gives it the keyboard.
     pub fn take_keyboard(&self) {
         // SAFETY: takes any window.
         unsafe { SetForegroundWindow(self.0) };
+        front::keep();
     }
 
-    /// Let the program started next, or one it hands the link to, take the
-    /// place in front. Otherwise a browser already open stays behind.
-    pub fn let_the_next_come_forward(&self) {
-        // SAFETY: takes a number. Refused when this is not in front, and then
-        // it is not Doorman's place to give.
-        unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+    /// Have the picker told `TAKE_KEYBOARD` once Windows is done with what it
+    /// is telling now.
+    pub fn take_keyboard_next(&self) {
+        // SAFETY: a message that carries nothing.
+        unsafe { PostMessageW(self.0, TAKE_KEYBOARD, 0, 0) };
     }
 
     /// Have `run` look again whether it is over. Some messages do not end

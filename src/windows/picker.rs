@@ -1,7 +1,14 @@
 //! The picker for one link: arrows to move, Return or a click to open,
 //! Escape or another window to cancel.
 
-use super::{fonts::Fonts, layout::Layout, paint::Scene, screen, view::View, window::Window};
+use super::{
+    fonts::Fonts,
+    layout::Layout,
+    paint::Scene,
+    screen,
+    view::View,
+    window::{TAKE_KEYBOARD, Window},
+};
 use doorman::{choice::Choice, timing};
 use std::cell::Cell;
 use windows_sys::Win32::{
@@ -21,6 +28,9 @@ const HELD_ON: LPARAM = 1 << 30;
 pub struct Picker<'a> {
     url: &'a str,
     choices: &'a [Choice],
+    /// Whether the window now in front is a browser's, there for an earlier
+    /// link.
+    browser_came: &'a dyn Fn() -> bool,
     window: Window,
     layout: Layout,
     fonts: Fonts,
@@ -33,18 +43,27 @@ pub struct Picker<'a> {
     answer: Cell<Option<Option<usize>>>,
 }
 
-/// Show the picker for `url` and wait. Which of `choices` was picked, if any,
-/// with the window, still up and in front until dropped.
-pub fn ask(url: &str, choices: &[Choice]) -> Option<(usize, Window)> {
-    let picker = Picker::new(url, choices);
-    picker.window.run(&picker, || picker.answer.get().is_some());
+/// Show the picker for `url`, over the window of the one `before`, and wait.
+/// Which of `choices` was picked, if any, with the window, still up and in
+/// front until dropped.
+///
+/// Another window that gets the keyboard cancels, unless `browser_came` says
+/// it is a browser's, there for an earlier link.
+pub fn ask(
+    url: &str,
+    choices: &[Choice],
+    before: Option<Window>,
+    browser_came: &dyn Fn() -> bool,
+) -> Option<(usize, Window)> {
+    let picker = Picker::new(url, choices, browser_came);
+    let is_over = || picker.answer.get().is_some();
+    picker.window.run(&picker, before, is_over);
     let row = picker.answer.get().flatten()?;
-    picker.window.let_the_next_come_forward();
     Some((row, picker.window))
 }
 
 impl<'a> Picker<'a> {
-    fn new(url: &'a str, choices: &'a [Choice]) -> Self {
+    fn new(url: &'a str, choices: &'a [Choice], browser_came: &'a dyn Fn() -> bool) -> Self {
         let screen = screen::with_pointer();
         let height = screen.area.bottom - screen.area.top;
         let view = View::new(choices.len(), Layout::rows_fitting(screen.dpi, height));
@@ -52,6 +71,7 @@ impl<'a> Picker<'a> {
         Self {
             url,
             choices,
+            browser_came,
             window: Window::new(&layout.centered_in(&screen.area)),
             layout,
             fonts: Fonts::new(&layout),
@@ -72,6 +92,7 @@ impl<'a> Picker<'a> {
             // All of it is painted at once, so nothing needs clearing before.
             WM_ERASEBKGND => (),
             WM_ACTIVATE if wparam as u32 & 0xFFFF == WA_INACTIVE => self.lose_keyboard(),
+            TAKE_KEYBOARD => self.window.take_keyboard(),
             WM_CLOSE => self.finish(None),
             _ => return false,
         }
@@ -117,11 +138,17 @@ impl<'a> Picker<'a> {
         }
     }
 
-    /// Another window was chosen, which cancels. Not before this one was
-    /// seen: Windows itself then gave another one the keyboard, as it can
-    /// when one just closed, and the link would be lost unasked.
+    /// Another window was chosen, which cancels. Not before this one
+    /// was seen: Windows itself then gave another one the keyboard, as it can
+    /// when one just closed, and the link would be lost unasked. Nor when a
+    /// browser took it, which gives it back.
     fn lose_keyboard(&self) {
-        if self.seen.get() {
+        if !self.seen.get() {
+            return;
+        }
+        if (self.browser_came)() {
+            self.window.take_keyboard_next();
+        } else {
             self.finish(None);
         }
     }
