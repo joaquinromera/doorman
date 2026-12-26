@@ -32,6 +32,10 @@ budget. CI runs it in release, apart from coverage, which would slow it
 down. It also times picking Chrome until it asks for the page, headless,
 and fails past 3 s: `cargo test --release --test open_latency -- --ignored`.
 
+The first search for browsers is timed in nine new processes, and their
+median is held to the budget: CI's Macs now and then hold one search up for
+longer than that. All nine are printed, so a spike still shows.
+
 `scripts/bench-launch.py` opens links the way a click does and prints each
 startup step, then median, p90 and worst click to panel; it fails when the
 median passes `--budget-ms`, 300 by default. Each run pops the panel up and
