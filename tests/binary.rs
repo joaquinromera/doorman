@@ -1,6 +1,7 @@
 //! The installed program, started the way a desktop starts it.
 #![cfg(any(target_os = "linux", target_os = "windows"))]
 
+#[cfg(target_os = "linux")]
 use std::process::Command;
 
 #[cfg(target_os = "linux")]
@@ -17,13 +18,90 @@ fn quits_at_once_when_given_nothing_it_can_open() {
 }
 
 #[cfg(target_os = "windows")]
-#[test]
-fn says_it_has_no_picker_and_fails() {
-    let output = Command::new(env!("CARGO_BIN_EXE_doorman"))
-        .arg("https://example.com")
-        .output()
-        .unwrap();
-    assert!(!output.status.success());
-    let error = String::from_utf8_lossy(&output.stderr);
-    assert!(error.contains("no picker on Windows yet"), "{error}");
+mod on_windows {
+    use std::{
+        os::windows::process::CommandExt,
+        process::{Child, Command},
+        ptr::null,
+        thread,
+        time::Duration,
+    };
+    use windows_sys::Win32::{
+        Foundation::HWND,
+        UI::{
+            HiDpi::{
+                DPI_AWARENESS_PER_MONITOR_AWARE, GetAwarenessFromDpiAwarenessContext,
+                GetWindowDpiAwarenessContext,
+            },
+            WindowsAndMessaging::{FindWindowW, IsIconic, IsWindowVisible, PostMessageW, WM_CLOSE},
+        },
+    };
+
+    /// Doorman started with `link` by a program that asks it to come up
+    /// minimized, as a shortcut can, and that ends when Doorman does.
+    fn doorman(link: &str) -> Child {
+        let mut start = Command::new("cmd.exe");
+        start.args(["/c", "start"]);
+        // An empty title. The first thing without quotes is what it starts.
+        start.raw_arg("\"\"").args(["/min", "/wait"]);
+        start.arg(env!("CARGO_BIN_EXE_doorman")).arg(link);
+        start.env("DOORMAN_TIMING", "1").spawn().unwrap()
+    }
+
+    /// Whether `start` ends well within ten seconds. If not, it is ended with
+    /// the Doorman it started, or the next build could not write over that.
+    fn ends_well(start: &mut Child) -> bool {
+        let ended = wait_for(|| start.try_wait().unwrap());
+        if ended.is_none() {
+            let mut end = Command::new("taskkill.exe");
+            end.args(["/f", "/t", "/pid", &start.id().to_string()]);
+            end.status().unwrap();
+        }
+        ended.is_some_and(|status| status.success())
+    }
+
+    /// What `find` finds, looked for during ten seconds.
+    fn wait_for<T>(mut find: impl FnMut() -> Option<T>) -> Option<T> {
+        (0..1000).find_map(|_| {
+            thread::sleep(Duration::from_millis(10));
+            find()
+        })
+    }
+
+    /// The picker, if it shows and is not minimized.
+    fn picker() -> Option<HWND> {
+        let class: Vec<u16> = "DoormanPicker\0".encode_utf16().collect();
+        // SAFETY: `class` ends in a zero and outlives the call.
+        unsafe {
+            let picker = FindWindowW(class.as_ptr(), null());
+            (IsWindowVisible(picker) != 0 && IsIconic(picker) == 0).then_some(picker)
+        }
+    }
+
+    /// Whether Windows leaves `window` as drawn on a scaled screen.
+    fn draws_at_its_own_scale(window: HWND) -> bool {
+        // SAFETY: takes any window.
+        let scaling =
+            unsafe { GetAwarenessFromDpiAwarenessContext(GetWindowDpiAwarenessContext(window)) };
+        scaling == DPI_AWARENESS_PER_MONITOR_AWARE
+    }
+
+    #[test]
+    fn quits_at_once_when_given_nothing_it_can_open() {
+        assert!(ends_well(&mut doorman("javascript://alert(1)")));
+    }
+
+    #[test]
+    fn shows_a_sharp_picker_for_a_link_and_ends_when_it_is_closed() {
+        let mut doorman = doorman("https://example.com");
+        let sharp = wait_for(picker).map(|picker| {
+            let sharp = draws_at_its_own_scale(picker);
+            // SAFETY: a message that carries nothing.
+            unsafe { PostMessageW(picker, WM_CLOSE, 0, 0) };
+            sharp
+        });
+        let ended = ends_well(&mut doorman);
+        assert_eq!(sharp, Some(true), "none when no picker came up");
+        assert!(ended);
+    }
 }

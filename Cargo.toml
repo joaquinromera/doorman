@@ -28,6 +28,16 @@ rusqlite = "0.37"
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = { version = "0.11.5", package = "gtk4", features = ["v4_12"] }
 
+[target.'cfg(target_os = "windows")'.dependencies]
+# Bindings only, for a window drawn with what Windows brings.
+windows-sys = { version = "0.61", features = [
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
 [dev-dependencies]
 # Without fork and timeout, which run each case in a child process.
 proptest = { version = "1.12", default-features = false, features = ["std"] }

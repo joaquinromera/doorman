@@ -1,0 +1,107 @@
+//! Drawing the picker: the link being opened, then the rows in view, in the
+//! colors Windows is set to, contrast themes included.
+
+use super::{fonts::Fonts, layout::Layout, view::View, wide};
+use doorman::{choice::Choice, chromium::BROWSERS};
+use windows_sys::Win32::{
+    Foundation::RECT,
+    Graphics::Gdi::{
+        COLOR_GRAYTEXT, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT, COLOR_WINDOW, COLOR_WINDOWTEXT,
+        DRAW_TEXT_FORMAT, DT_END_ELLIPSIS, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK,
+        DrawTextW, FillRect, GetSysColor, GetSysColorBrush, HDC, HFONT, SYS_COLOR_INDEX,
+        SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
+    },
+};
+
+/// More of a link than ever fits, as Windows takes long over a longer one.
+const MOST_OF_A_LINK: usize = 300;
+
+const ONE_LINE: DRAW_TEXT_FORMAT = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX;
+
+/// What the picker shows.
+pub struct Scene<'a> {
+    pub url: &'a str,
+    pub choices: &'a [Choice],
+    pub view: View,
+    pub layout: &'a Layout,
+    pub fonts: &'a Fonts,
+}
+
+impl Scene<'_> {
+    /// Draw all of it on `canvas`, over `area`, the whole window.
+    pub fn draw(&self, canvas: HDC, area: &RECT) {
+        fill(canvas, area, COLOR_WINDOW);
+        // SAFETY: `canvas` is being drawn on, as in all of this file.
+        unsafe { SetBkMode(canvas, TRANSPARENT as i32) };
+        let link: String = self.url.chars().take(MOST_OF_A_LINK).collect();
+        let grey = Ink(self.fonts.small, COLOR_GRAYTEXT);
+        write(canvas, &link, self.layout.link(), grey, ONE_LINE);
+        if self.choices.is_empty() {
+            return self.explain_no_rows(canvas);
+        }
+        for (position, row) in self.view.in_view().enumerate() {
+            self.draw_row(canvas, position, row);
+        }
+    }
+
+    fn explain_no_rows(&self, canvas: HDC) {
+        let names: Vec<_> = BROWSERS.iter().map(|browser| browser.name).collect();
+        let names = names.join(", ");
+        let why = format!("Doorman found none of the browsers it opens links with: {names}.");
+        let ink = Ink(self.fonts.title, COLOR_WINDOWTEXT);
+        let place = self.layout.indented(self.layout.row(0));
+        write(canvas, &why, place, ink, DT_WORDBREAK | DT_NOPREFIX);
+    }
+
+    /// Draw the row `row` where the one at `position` in view goes.
+    fn draw_row(&self, canvas: HDC, position: usize, row: usize) {
+        let area = self.layout.row(position as i32);
+        let mut colors = [COLOR_WINDOWTEXT, COLOR_GRAYTEXT];
+        if self.view.highlighted() == Some(row) {
+            fill(canvas, &area, COLOR_HIGHLIGHT);
+            colors = [COLOR_HIGHLIGHTTEXT; 2];
+        }
+        let area = self.layout.indented(area);
+        self.write_names(canvas, &self.choices[row], area, colors);
+    }
+
+    /// The title of `choice` over its subtitle, or alone in the middle.
+    fn write_names(
+        &self,
+        canvas: HDC,
+        choice: &Choice,
+        area: RECT,
+        [title, subtitle]: [SYS_COLOR_INDEX; 2],
+    ) {
+        let title = Ink(self.fonts.title, title);
+        if choice.subtitle().is_empty() {
+            return write(canvas, choice.title(), area, title, ONE_LINE);
+        }
+        let (upper, lower) = self.layout.lines(area);
+        write(canvas, choice.title(), upper, title, ONE_LINE);
+        let subtitle = Ink(self.fonts.small, subtitle);
+        write(canvas, choice.subtitle(), lower, subtitle, ONE_LINE);
+    }
+}
+
+/// The font and the color of a text.
+#[derive(Clone, Copy)]
+struct Ink(HFONT, SYS_COLOR_INDEX);
+
+fn fill(canvas: HDC, area: &RECT, color: SYS_COLOR_INDEX) {
+    // SAFETY: the brush belongs to Windows and is not to be freed.
+    unsafe { FillRect(canvas, area, GetSysColorBrush(color)) };
+}
+
+fn write(canvas: HDC, text: &str, mut area: RECT, Ink(font, color): Ink, how: DRAW_TEXT_FORMAT) {
+    let text = wide(text);
+    // SAFETY: `text` ends in a zero, which -1 says, and outlives the call.
+    unsafe {
+        SelectObject(canvas, font);
+        SetTextColor(canvas, GetSysColor(color));
+        DrawTextW(canvas, text.as_ptr(), -1, &mut area, how);
+    }
+}
+
+#[cfg(test)]
+mod tests;

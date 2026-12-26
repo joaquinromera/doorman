@@ -1,7 +1,12 @@
+// Without this a console window would open along with the picker.
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "windows")]
+mod windows;
 
 #[cfg(target_os = "macos")]
 fn main() {
@@ -18,9 +23,8 @@ fn main() -> gtk::glib::ExitCode {
     linux::run()
 }
 
-// shortcut: discovery and launching only, until Windows has a picker.
 #[cfg(target_os = "windows")]
-fn main() -> std::process::ExitCode {
-    eprintln!("Doorman has no picker on Windows yet");
-    std::process::ExitCode::FAILURE
+fn main() {
+    doorman::timing::mark("launched");
+    windows::run();
 }
