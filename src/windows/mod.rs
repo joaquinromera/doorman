@@ -11,6 +11,7 @@ mod errand;
 mod file_link;
 mod first;
 mod fonts;
+mod frame;
 mod front;
 mod hand_over;
 mod hold;

@@ -1,17 +1,16 @@
 //! The bare window of a picker: no title bar, over the other windows, and
 //! what it is told goes to the picker.
 
-use super::{at_once, front, hold::Hold, layout::Layout, picker::Picker, search::Search, wide};
+use super::{
+    at_once, frame, front, hold::Hold, layout::Layout, picker::Picker, search::Search, wide,
+};
 use std::{
     ptr::{null, null_mut},
     sync::Once,
 };
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
-    Graphics::{
-        Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute},
-        Gdi::{HDC, InvalidateRect},
-    },
+    Graphics::Gdi::{HDC, InvalidateRect},
     UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GWLP_USERDATA,
         GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, PostMessageW, RegisterClassW,
@@ -156,7 +155,7 @@ fn make(area: &RECT) -> HWND {
         )
     };
     assert!(!window.is_null(), "Windows made no window");
-    round_corners(window);
+    frame::round_corners(window);
     window
 }
 
@@ -175,15 +174,6 @@ fn register_class() {
             RegisterClassW(&class);
         }
     });
-}
-
-/// As Windows 11 rounds other windows, which it does not do unasked for one
-/// without a title bar. Windows 10 does not know of it, and is left square.
-fn round_corners(window: HWND) {
-    let (what, how) = (DWMWA_WINDOW_CORNER_PREFERENCE as u32, DWMWCP_ROUND);
-    let size = size_of_val(&how) as u32;
-    // SAFETY: `how` is of the size given.
-    unsafe { DwmSetWindowAttribute(window, what, (&raw const how).cast(), size) };
 }
 
 /// Called by Windows with each message for a picker's window.
