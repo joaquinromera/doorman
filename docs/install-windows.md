@@ -1,7 +1,7 @@
 # Install on Windows
 
 Tried on Windows 11. Windows 10 should work but is untested. Doorman is new
-here: the picker has no reordering or dark mode
+here: the picker has no dark mode
 [yet](https://github.com/joaquinromera/doorman/issues/114).
 
 1. **Install.** Download `doorman-windows-x86_64-setup.exe` from the latest
