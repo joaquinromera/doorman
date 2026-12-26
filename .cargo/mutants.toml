@@ -57,6 +57,11 @@ exclude_re = [
     # keyboard, or a browser already open stays behind other windows.
     "src/windows/front.rs.* replace (keep|give) with \\(\\)$",
     "src/windows/hand_over.rs.* replace let_come_forward with \\(\\)$",
+    # Only where Doorman is the default browser, or Settings is open while it
+    # registers. Tried by hand on Windows 11.
+    "default_browser.rs.* replace is_doorman -> bool with false$",
+    "registration.rs.* in tell_windows$",
+    "registration.rs.* replace tell_windows with \\(\\)$",
     # Showing the picker mostly gives it the keyboard already. Whether asking
     # changes that depends on the program in front, so a test would be flaky.
     "replace Window::take_keyboard with \\(\\)$",

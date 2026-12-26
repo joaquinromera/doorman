@@ -1,6 +1,9 @@
 //! What the tests of the Windows front end share.
 
 pub mod on_screen;
+mod scratch_registry;
+
+pub use scratch_registry::ScratchRegistry;
 
 use doorman::choice::{Choice, Target};
 use std::{
