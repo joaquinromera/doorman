@@ -1,23 +1,24 @@
 //! The bare window of a picker: no title bar, over the other windows, and
 //! what it is told goes to the picker.
 
-use super::{at_once, front, hold::Hold, layout::Layout, picker::Picker, search::Search, wide};
+use super::{
+    at_once, colors::Colors, frame, front, hold::Hold, layout::Layout, picker::Picker,
+    search::Search, wide,
+};
 use std::{
     ptr::{null, null_mut},
     sync::Once,
 };
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
-    Graphics::{
-        Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute},
-        Gdi::{HDC, InvalidateRect},
-    },
+    Graphics::Gdi::{HDC, InvalidateRect},
     UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GWLP_USERDATA,
         GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, PostMessageW, RegisterClassW,
         SET_WINDOW_POS_FLAGS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
-        SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, TranslateMessage, WM_APP, WM_KEYDOWN,
-        WM_NULL, WNDCLASSW, WS_CLIPCHILDREN, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+        SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, TranslateMessage, WM_APP,
+        WM_CTLCOLOREDIT, WM_KEYDOWN, WM_NULL, WNDCLASSW, WS_CLIPCHILDREN, WS_EX_TOOLWINDOW,
+        WS_EX_TOPMOST, WS_POPUP,
     },
 };
 
@@ -47,6 +48,11 @@ impl Window {
         let letters = layout.scaled(LETTERS);
         let search = Search::new(window, &layout.search(), letters);
         Self { window, search }
+    }
+
+    #[cfg(test)]
+    pub fn handle(&self) -> HWND {
+        self.window
     }
 
     /// Show the window with the keyboard, over the one `before` it, and hand
@@ -110,6 +116,12 @@ impl Window {
         Hold::of(self.window)
     }
 
+    /// Have what Windows itself draws of it go with the dark `colors`.
+    pub fn darken(&self, colors: &Colors) {
+        frame::darken(self.window);
+        self.search.color_hint(colors.faint);
+    }
+
     /// Have all of it drawn again.
     pub fn redraw(&self) {
         // SAFETY: no area stands for all of it.
@@ -156,7 +168,7 @@ fn make(area: &RECT) -> HWND {
         )
     };
     assert!(!window.is_null(), "Windows made no window");
-    round_corners(window);
+    frame::round_corners(window);
     window
 }
 
@@ -177,15 +189,6 @@ fn register_class() {
     });
 }
 
-/// As Windows 11 rounds other windows, which it does not do unasked for one
-/// without a title bar. Windows 10 does not know of it, and is left square.
-fn round_corners(window: HWND) {
-    let (what, how) = (DWMWA_WINDOW_CORNER_PREFERENCE as u32, DWMWCP_ROUND);
-    let size = size_of_val(&how) as u32;
-    // SAFETY: `how` is of the size given.
-    unsafe { DwmSetWindowAttribute(window, what, (&raw const how).cast(), size) };
-}
-
 /// Called by Windows with each message for a picker's window.
 unsafe extern "system" fn told(
     window: HWND,
@@ -195,6 +198,9 @@ unsafe extern "system" fn told(
 ) -> LRESULT {
     // SAFETY: nothing, or the picker `run` was given, while it still runs.
     let picker = unsafe { (GetWindowLongPtrW(window, GWLP_USERDATA) as *const Picker).as_ref() };
+    if let (WM_CTLCOLOREDIT, Some(picker)) = (message, picker) {
+        return picker.color_search(wparam as HDC) as LRESULT;
+    }
     let handled = picker.is_some_and(|picker| picker.handle(message, wparam, lparam));
     if handled {
         return 0;

@@ -1,11 +1,11 @@
 //! The picker or message box a test has on the screen, looked at and driven from outside.
 
-use super::wait_for;
+use super::{Canvas, wait_for};
 use crate::windows::{layout::Layout, screen, wide, window::CLASS};
-use std::{iter, process, ptr::null_mut};
+use std::{collections::HashSet, iter, process, ptr::null_mut};
 use windows_sys::Win32::{
-    Foundation::{HWND, RECT, WPARAM},
-    Graphics::Gdi::{COLOR_HIGHLIGHT, GetDC, GetPixel, GetSysColor, ReleaseDC},
+    Foundation::{COLORREF, HWND, RECT, WPARAM},
+    Graphics::Gdi::{BitBlt, COLOR_HIGHLIGHT, GetDC, GetPixel, GetSysColor, ReleaseDC, SRCCOPY},
     UI::Input::KeyboardAndMouse::VIRTUAL_KEY,
     UI::WindowsAndMessaging::{
         FindWindowExW, FindWindowW, GWL_EXSTYLE, GetClientRect, GetForegroundWindow,
@@ -57,6 +57,29 @@ pub fn is_highlighted(window: HWND, position: i32) -> bool {
         ReleaseDC(null_mut(), screen);
         color == GetSysColor(COLOR_HIGHLIGHT)
     }
+}
+
+/// The colors on the screen in `area` of `window`.
+pub fn colors_in(window: HWND, area: RECT) -> HashSet<COLORREF> {
+    let (left, top) = corner(window);
+    let canvas = Canvas::new(area.right, area.bottom);
+    // SAFETY: what is taken is given back.
+    unsafe {
+        let screen = GetDC(null_mut());
+        BitBlt(
+            canvas.dc,
+            0,
+            0,
+            area.right,
+            area.bottom,
+            screen,
+            left,
+            top,
+            SRCCOPY,
+        );
+        ReleaseDC(null_mut(), screen);
+    }
+    canvas.colors(area)
 }
 
 /// The picker, once it shows and has painted its first row highlighted.

@@ -6,13 +6,16 @@ mod input;
 mod reorder;
 
 use super::{
+    colors::Colors,
     fonts::Fonts,
     layout::Layout,
     paint::Scene,
     pictures::Pictures,
     pointer::{self, Pointer},
+    registry::Registry,
     rows::Rows,
     screen,
+    search::Search,
     window::{TAKE_KEYBOARD, Window},
 };
 use doorman::{choice::Choice, timing};
@@ -20,6 +23,7 @@ use reorder::Carried;
 use std::cell::{Cell, RefCell};
 use windows_sys::Win32::{
     Foundation::{LPARAM, WPARAM},
+    Graphics::Gdi::{HBRUSH, HDC},
     UI::{
         Input::KeyboardAndMouse::VIRTUAL_KEY,
         WindowsAndMessaging::{
@@ -41,6 +45,7 @@ pub struct Picker<'a> {
     window: Window,
     layout: Cell<Layout>,
     fonts: Fonts,
+    colors: Colors,
     pictures: Pictures,
     rows: RefCell<Rows<'a>>,
     pointer: Pointer,
@@ -75,16 +80,31 @@ pub fn ask(
 
 impl<'a> Picker<'a> {
     fn new(url: &'a str, choices: &'a mut [Choice], browser_came: &'a dyn Fn() -> bool) -> Self {
+        let colors = Colors::as_set(&Registry::of_this_user());
+        Self::in_colors(colors, url, choices, browser_came)
+    }
+
+    fn in_colors(
+        colors: Colors,
+        url: &'a str,
+        choices: &'a mut [Choice],
+        browser_came: &'a dyn Fn() -> bool,
+    ) -> Self {
         let screen = screen::with_pointer();
         let height = screen.area.bottom - screen.area.top;
         let rows = Rows::new(choices, Layout::rows_fitting(screen.dpi, height));
         let layout = Layout::new(screen.dpi, rows.view.shown());
+        let window = Window::new(&layout, &screen.area);
+        if colors.is_dark {
+            window.darken(&colors);
+        }
         Self {
             url,
             browser_came,
-            window: Window::new(&layout, &screen.area),
+            window,
             layout: Cell::new(layout),
             fonts: Fonts::new(&layout),
+            colors,
             pictures: Pictures::default(),
             rows: RefCell::new(rows),
             pointer: Pointer::default(),
@@ -117,6 +137,12 @@ impl<'a> Picker<'a> {
             _ => return false,
         }
         true
+    }
+
+    /// Have the search field draw on `canvas` in the picker's colors; what
+    /// fills it.
+    pub fn color_search(&self, canvas: HDC) -> HBRUSH {
+        Search::color(canvas, &self.colors)
     }
 
     /// Another window was chosen, which cancels. Not before this one
@@ -162,6 +188,7 @@ impl<'a> Picker<'a> {
             rows: &self.rows.borrow(),
             layout: &self.layout.get(),
             fonts: &self.fonts,
+            colors: &self.colors,
             pictures: &self.pictures,
         };
         self.window.paint(|canvas, area| scene.draw(canvas, area));

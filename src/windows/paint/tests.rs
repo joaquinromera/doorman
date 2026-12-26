@@ -2,7 +2,6 @@ use super::{
     super::testing::{Canvas, choice},
     *,
 };
-use windows_sys::Win32::Foundation::COLORREF;
 
 /// The picker drawn with `choices` at 100%, `down` rows below the first
 /// highlighted, on a screen with room for three.
@@ -13,6 +12,10 @@ fn drawn(url: &str, choices: &mut [Choice], down: usize) -> (Canvas, Layout) {
 }
 
 fn drawn_rows(url: &str, rows: &Rows) -> (Canvas, Layout) {
+    drawn_in(&Colors::of_the_system(), url, rows)
+}
+
+fn drawn_in(colors: &Colors, url: &str, rows: &Rows) -> (Canvas, Layout) {
     let layout = Layout::new(96, rows.view.shown());
     let fonts = Fonts::new(&layout);
     let canvas = Canvas::new(600, layout.height());
@@ -21,15 +24,11 @@ fn drawn_rows(url: &str, rows: &Rows) -> (Canvas, Layout) {
         rows,
         layout: &layout,
         fonts: &fonts,
+        colors,
         pictures: &Pictures::default(),
     };
     scene.draw(canvas.dc, &canvas.area());
     (canvas, layout)
-}
-
-fn color(index: SYS_COLOR_INDEX) -> COLORREF {
-    // SAFETY: takes any index.
-    unsafe { GetSysColor(index) }
 }
 
 /// Whether anything is drawn in `area` over its own background.
@@ -47,24 +46,21 @@ fn rows(count: usize) -> Vec<Choice> {
 fn writes_the_link_and_every_row_with_the_highlighted_one_filled() {
     let (canvas, layout) = drawn("https://x.y", &mut rows(3), 1);
     assert!(has_text(&canvas, layout.link()));
-    for (position, fill) in [COLOR_WINDOW, COLOR_HIGHLIGHT, COLOR_WINDOW]
+    let light = Colors::of_the_system();
+    for (position, fill) in [light.background, light.highlight, light.background]
         .iter()
         .enumerate()
     {
         let area = layout.row(position as i32);
-        assert_eq!(
-            canvas.color(area.left, area.top),
-            color(*fill),
-            "{position}"
-        );
+        assert_eq!(canvas.color(area.left, area.top), *fill, "{position}");
         let parts = layout.parts(&area);
         assert!(has_text(&canvas, parts.picture), "{position}");
         assert!(has_text(&canvas, parts.names), "{position}");
         let line = parts.handle[0];
         let handle = canvas.color(line.left, line.top);
-        assert_ne!(handle, color(*fill), "{position}");
+        assert_ne!(handle, *fill, "{position}");
     }
-    assert_eq!(canvas.color(0, 0), color(COLOR_WINDOW));
+    assert_eq!(canvas.color(0, 0), Colors::of_the_system().background);
 }
 
 #[test]
@@ -101,7 +97,7 @@ fn says_so_when_there_are_no_rows() {
     assert!(has_text(&canvas, layout.indented(layout.row(0))));
     assert_eq!(
         canvas.color(12, 93),
-        color(COLOR_WINDOW),
+        Colors::of_the_system().background,
         "none highlighted"
     );
     let lines = canvas.lines_with_text(layout.row(0));
@@ -147,7 +143,11 @@ fn shows_the_keys_of_the_first_ten_rows() {
     rows.view = rows.view.scrolled(8);
     let [_, tenth, eleventh] = hints(&rows);
     assert!(tenth != eleventh);
-    assert!(eleventh.iter().all(|&dot| dot == color(COLOR_WINDOW)));
+    assert!(
+        eleventh
+            .iter()
+            .all(|&dot| dot == Colors::of_the_system().background)
+    );
 }
 
 #[test]
@@ -155,7 +155,7 @@ fn marks_which_rows_are_in_view_only_when_not_all_are() {
     let marked = |count| {
         let (canvas, layout) = drawn("https://x.y", &mut rows(count), 0);
         let first = layout.row(0);
-        canvas.color(594, first.top) == color(COLOR_GRAYTEXT)
+        canvas.color(594, first.top) == Colors::of_the_system().faint
     };
     assert!(marked(4));
     assert!(!marked(3));
@@ -165,7 +165,10 @@ fn marks_which_rows_are_in_view_only_when_not_all_are() {
 fn draws_a_line_between_the_link_and_the_rows() {
     let (canvas, layout) = drawn("https://x.y", &mut rows(1), 0);
     let line = layout.line();
-    assert_eq!(canvas.color(line.left, line.top), color(COLOR_3DLIGHT));
+    assert_eq!(
+        canvas.color(line.left, line.top),
+        Colors::of_the_system().line
+    );
 }
 
 #[test]
@@ -175,4 +178,51 @@ fn says_so_when_the_search_leaves_no_row() {
     rows.show_matching("nothing");
     let (canvas, layout) = drawn_rows("https://x.y", &rows);
     assert!(has_text(&canvas, layout.indented(layout.row(0))));
+}
+
+#[test]
+fn draws_all_of_it_in_the_colors_given() {
+    let mut choices = rows(4);
+    let rows = Rows::new(&mut choices, 3);
+    let colors = Colors {
+        background: 0,
+        text: 0x00_FFFF,
+        faint: 0xFF_FF00,
+        line: 0x00_00FF,
+        highlight: 0x40_0000,
+        highlighted: 0xFF_FFFF,
+        is_dark: true,
+    };
+    let (canvas, layout) = drawn_in(&colors, "https://x.y", &rows);
+    let [highlighted, other] = [0, 1].map(|row| layout.row(row));
+    let handle = |row: &RECT| layout.parts(row).handle[0];
+    let places = [
+        (0, 0),
+        (layout.line().left, layout.line().top),
+        (highlighted.left, highlighted.top),
+        (handle(&highlighted).left, handle(&highlighted).top),
+        (handle(&other).left, handle(&other).top),
+        (594, highlighted.top),
+    ];
+    let expected = [
+        colors.background,
+        colors.line,
+        colors.highlight,
+        colors.highlighted,
+        colors.faint,
+        colors.faint,
+    ];
+    assert_eq!(places.map(|(x, y)| canvas.color(x, y)), expected);
+    let texts = [
+        (layout.link(), colors.faint),
+        (layout.parts(&highlighted).names, colors.highlighted),
+        (layout.parts(&highlighted).hint, colors.highlighted),
+        (layout.parts(&other).names, colors.text),
+        (layout.parts(&other).names, colors.faint),
+        (layout.parts(&other).hint, colors.faint),
+    ];
+    for (area, color) in texts {
+        let drawn = canvas.colors(area);
+        assert!(drawn.contains(&color), "no {color:X} in {drawn:X?}");
+    }
 }

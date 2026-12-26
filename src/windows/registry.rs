@@ -1,12 +1,12 @@
-//! Text kept in the Windows registry, below one of its keys.
+//! What is kept in the Windows registry, below one of its keys.
 
 use super::wide;
 use std::{io, ptr::null_mut};
 use windows_sys::Win32::{
     Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR},
     System::Registry::{
-        HKEY, HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegDeleteTreeW,
-        RegGetValueW, RegSetKeyValueW,
+        HKEY, HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegDeleteKeyValueW,
+        RegDeleteTreeW, RegGetValueW, RegSetKeyValueW,
     },
 };
 
@@ -66,6 +66,26 @@ impl Registry {
         read.ok().and_then(|()| String::from_utf16(text).ok())
     }
 
+    /// The number `name` in `key`, if there is one.
+    pub fn number(&self, key: &str, name: &str) -> Option<u32> {
+        let (key, name) = (wide(key), wide(name));
+        let mut number = 0u32;
+        let mut size = size_of_val(&number) as u32;
+        // SAFETY: the names end in a zero, and `size` is that of `number`.
+        let read = result(unsafe {
+            RegGetValueW(
+                self.0,
+                key.as_ptr(),
+                name.as_ptr(),
+                RRF_RT_REG_DWORD,
+                null_mut(),
+                (&raw mut number).cast(),
+                &mut size,
+            )
+        });
+        read.ok().map(|()| number)
+    }
+
     /// Take `name` out of `key`. Fine if it is not there.
     pub fn remove(&self, key: &str, name: &str) -> io::Result<()> {
         let (key, name) = (wide(key), wide(name));
@@ -111,6 +131,16 @@ mod tests {
         registry.remove("A", "x").unwrap();
         assert_eq!(registry.get("A", "x"), None);
         assert!(registry.get("A", "").is_some());
+    }
+
+    #[test]
+    fn reads_a_number_but_not_text_as_one() {
+        let registry = ScratchRegistry::new("reads-a-number");
+        assert_eq!(registry.number("A", "x"), None);
+        registry.set_number("A", "x", 7);
+        assert_eq!(registry.number("A", "x"), Some(7));
+        registry.set("A", "x", "7").unwrap();
+        assert_eq!(registry.number("A", "x"), None);
     }
 
     #[test]

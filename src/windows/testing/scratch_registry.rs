@@ -3,7 +3,7 @@
 use super::super::registry::Registry;
 use std::{ops::Deref, process, ptr::null_mut};
 use windows_sys::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, RegCloseKey, RegCreateKeyW, RegDeleteTreeW,
+    HKEY, HKEY_CURRENT_USER, REG_DWORD, RegCloseKey, RegCreateKeyW, RegDeleteTreeW, RegSetKeyValueW,
 };
 
 /// Removed with all in it when dropped. Code under test gets the open key,
@@ -30,6 +30,26 @@ impl ScratchRegistry {
             key,
             registry,
         }
+    }
+
+    /// Write `number` as `name` in `key`, as Windows keeps some settings.
+    pub fn set_number(&self, key: &str, name: &str, number: u32) {
+        let [key, name] = [key, name].map(|text| format!("{text}\0"));
+        let [key, name] = [key, name].map(|text| text.encode_utf16().collect::<Vec<_>>());
+        let size = size_of_val(&number) as u32;
+        let number = (&raw const number).cast();
+        // SAFETY: both names end in a zero, and `size` is that of `number`.
+        let set = unsafe {
+            RegSetKeyValueW(
+                self.key,
+                key.as_ptr(),
+                name.as_ptr(),
+                REG_DWORD,
+                number,
+                size,
+            )
+        };
+        assert_eq!(set, 0);
     }
 }
 
