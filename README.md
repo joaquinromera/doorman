@@ -9,14 +9,14 @@ Set it as your default browser and every link you click asks where to open:
 which browser, and which profile, Safari profiles included.
 
 A Spotlight-like panel pops up. Type to filter, move with the arrow keys,
-open with Return or a click. With ⌘ (Ctrl on Linux), 1 to 9 open a row by
-its position and 0 opens the tenth. Escape opens nothing, and so does a
-click elsewhere on macOS. Drag a row by its handle to reorder; the order is
-remembered. At most ten rows show, and the rest scroll.
+open with Return or a click. With ⌘ (Ctrl on Linux and Windows), 1 to 9 open
+a row by its position and 0 opens the tenth. Escape opens nothing, and so
+does a click elsewhere on macOS. Drag a row by its handle to reorder; the
+order is remembered. At most ten rows show, and the rest scroll.
 
 macOS 26 or later, Linux with GTK 4.12 or later, or Windows 11, where the
-picker still lacks some of this. What is left to do is in
-[ROADMAP.md](ROADMAP.md).
+picker has no pictures and its rows cannot be reordered yet. What is left to
+do is in [ROADMAP.md](ROADMAP.md).
 
 ## What it finds
 
