@@ -21,10 +21,10 @@ static SET_HERE: AtomicBool = AtomicBool::new(false);
 ///
 /// # Safety
 ///
-/// No other thread may be running: this changes the environment.
+/// No other thread may read or change the environment meanwhile.
 pub unsafe fn without_the_gpu() {
     if env::var_os(RENDERER).is_none() {
-        // SAFETY: the caller promises there is no other thread.
+        // SAFETY: the caller promises that no other thread uses it.
         unsafe { env::set_var(RENDERER, "cairo") };
         SET_HERE.store(true, Ordering::Relaxed);
     }

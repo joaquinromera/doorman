@@ -48,6 +48,12 @@ Anywhere else:
    To go back, run the same with your browser's entry, such as
    `google-chrome.desktop`.
 
+## How it is drawn
+
+Doorman has GTK draw the picker without the GPU, so that links still open
+when a driver update has left the GPU unusable until a restart. To choose
+another renderer, set `GSK_RENDERER`, for example to `gl`.
+
 ## Remove it
 
 Make another browser the default first, as above. The package goes with

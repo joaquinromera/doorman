@@ -11,15 +11,16 @@ const RENDERER: &str = "GSK_RENDERER";
 
 #[test]
 fn draws_without_the_gpu_unless_told_otherwise_and_tells_no_browser() {
-    // SAFETY: the only test in this binary, so no other thread is running.
+    // SAFETY: the only test in this binary, so no other thread uses the
+    // environment.
     unsafe {
         env::set_var(RENDERER, "gl");
         drawing::without_the_gpu();
     }
     assert_eq!(env::var(RENDERER).unwrap(), "gl");
     assert_eq!(renderer_a_browser_is_given(), "gl");
-    // SAFETY: as above; the thread that waited for the browser has told how
-    // it ended, and reads no variable after that.
+    // SAFETY: as above; the thread that waited for the browser may still be
+    // ending, but uses no variable.
     unsafe {
         env::remove_var(RENDERER);
         drawing::without_the_gpu();
