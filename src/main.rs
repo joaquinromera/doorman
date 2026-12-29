@@ -20,6 +20,8 @@ fn main() {
 
 #[cfg(target_os = "linux")]
 fn main() -> gtk::glib::ExitCode {
+    // SAFETY: nothing has started a thread yet.
+    unsafe { doorman::drawing::without_the_gpu() };
     linux::run()
 }
 

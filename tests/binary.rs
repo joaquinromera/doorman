@@ -2,7 +2,11 @@
 #![cfg(any(target_os = "linux", target_os = "windows"))]
 
 #[cfg(target_os = "linux")]
-use std::process::Command;
+use std::{
+    io::{BufRead, BufReader},
+    os::unix::process::CommandExt,
+    process::{Command, Stdio},
+};
 
 #[cfg(target_os = "linux")]
 #[test]
@@ -15,6 +19,31 @@ fn quits_at_once_when_given_nothing_it_can_open() {
         .status()
         .unwrap();
     assert!(status.success());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn draws_the_picker_without_the_gpu() {
+    let mut start = Command::new("dbus-run-session");
+    // Ended after a while, should GTK never say what it draws with.
+    start.args(["--", "timeout", "--foreground", "30"]);
+    start.arg(env!("CARGO_BIN_EXE_doorman"));
+    start.arg("https://a.example").process_group(0);
+    // No rules, so that no browser opens. The tests are run with a renderer
+    // set, which would stand in for the one Doorman sets.
+    start.env("XDG_CONFIG_HOME", "/nonexistent");
+    start.env_remove("GSK_RENDERER");
+    start.envs([("GSK_DEBUG", "renderer"), ("G_MESSAGES_DEBUG", "all")]);
+    let mut session = start.stderr(Stdio::piped()).spawn().unwrap();
+    let said = BufReader::new(session.stderr.take().unwrap()).lines();
+    let renderer = said
+        .map_while(Result::ok)
+        .find(|line| line.contains("Using renderer"));
+    // SAFETY: only sends a signal, to the group made for this session.
+    unsafe { libc::kill(-(session.id() as i32), libc::SIGTERM) };
+    session.wait().unwrap();
+    let renderer = renderer.expect("GTK says what it draws with");
+    assert!(renderer.contains("GskCairoRenderer"), "{renderer}");
 }
 
 #[cfg(target_os = "windows")]

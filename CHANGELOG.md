@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Linux: no link opened after a graphics driver update, until a restart.
+
 ## 0.4.0 - 2026-12-26
 
 ### Added

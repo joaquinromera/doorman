@@ -9,6 +9,8 @@ app=target/release/doorman
 name=io.github.joaquinromera.Doorman
 # A folder with no rules in it, so no link opens a browser.
 export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/no-config"
+# Drawn as the app itself chooses, not as headless.sh does.
+unset GSK_RENDERER
 "$app" https://a.example >/dev/null 2>&1 &
 first=$!
 trap 'kill $first 2>/dev/null' EXIT

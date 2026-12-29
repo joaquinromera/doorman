@@ -6,6 +6,8 @@ pub mod choice;
 pub mod chromium;
 mod chromium_avatar;
 pub mod chromium_profile;
+#[cfg(target_os = "linux")]
+pub mod drawing;
 pub mod initial;
 pub mod launch;
 pub mod launched;

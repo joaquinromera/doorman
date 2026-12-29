@@ -1,5 +1,6 @@
 //! How Linux starts a browser apart from Doorman.
 
+use crate::drawing;
 pub(super) use flatpak::flatpak_command;
 use std::{
     os::unix::process::CommandExt,
@@ -9,10 +10,12 @@ use std::{
 mod flatpak;
 
 /// A browser that was not running starts as our child: keep it from writing
-/// to the terminal Doorman was run from, and from getting its signals.
+/// to the terminal Doorman was run from, from getting its signals, and from
+/// drawing as Doorman's picker does.
 pub(super) fn detach(command: &mut Command) {
     command.stdin(Stdio::null()).process_group(0);
     command.stdout(Stdio::null()).stderr(Stdio::null());
+    drawing::keep_from(command);
 }
 
 #[cfg(test)]
