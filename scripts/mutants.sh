@@ -16,12 +16,12 @@ case "$(uname)" in
 Darwin)
     # shortcut: the AppKit panel and Safari's menu have no tests to catch
     # anything, as in scripts/coverage.sh; drop from here as tests cover them.
-    # The link and early_end modules are for the other two.
+    # The link and early_end modules are for the other two, drawing for Linux.
     cargo mutants \
         -e 'src/**/linux/**' -e 'src/**/linux.rs' -e 'src/**/windows.rs' \
         -e 'src/macos/**' -e 'src/windows/**' -e src/main.rs \
         -e src/safari_menu.rs -e src/link.rs -e src/launch/early_end.rs \
-        -e src/timing.rs "$@"
+        -e src/drawing.rs -e src/timing.rs "$@"
     ;;
 Linux)
     # Neither Safari's modules nor timing are built here. main.rs holds the macOS
@@ -36,6 +36,6 @@ Linux)
     cargo mutants \
         -e 'src/macos/**' -e 'src/**/macos.rs' -e 'src/safari*.rs' \
         -e 'src/**/linux/**' -e 'src/**/linux.rs' -e 'src/**/unix.rs' \
-        -e src/main.rs -e src/timing.rs "$@"
+        -e src/drawing.rs -e src/main.rs -e src/timing.rs "$@"
     ;;
 esac

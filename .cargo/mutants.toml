@@ -24,6 +24,7 @@ additional_cargo_test_args = [
     "--test", "linux_discovery",
     "--test", "windows_folders",
     "--test", "xdg_folders",
+    "--test", "drawing",
 ]
 
 # A window test that waits for what a mutant keeps from happening gives up
